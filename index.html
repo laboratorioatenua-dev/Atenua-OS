@@ -346,7 +346,10 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     const mod = norm(it.modelo);
     it.persiana = /PERSIANA/.test(mod) ? "Sim" : "Não";
     it.acionamento = it.persiana === "Sim" ? (/SMOOVE/.test(mod) ? "Smoove" : /CONTROLE/.test(mod) ? "Controle" : /BOTOEIRA|INTERRUPTOR/.test(mod) ? "Botoeira" : "") : "";
-    it.ral = ralDe(it.cor);
+    // "PINTURA ... BRANCO RAL9003B C/ PINTURA EXTERNA VERDE ESCURO": separa a cor interna da externa
+    const mExt = /^(.*?)\s*\bC\/?\s*PINTURA EXTERNA\s*:?\s*(.*?)[.\s]*$/i.exec(String(it.cor || "").trim());
+    if (mExt) { it.corInterna = mExt[1].trim(); it.corExterna = mExt[2].trim(); }
+    it.ral = ralDe(it.corInterna || it.cor);
     return it;
   }
 
@@ -360,7 +363,11 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     if (/FIXO|FIXA/.test(t)) return "Fixo";
     return "";
   }
-  function ralDe(cor) { const m = /RAL\s*(\d{4})\s*([A-Z])?\b/.exec(norm(cor)); return m ? m[1] + (m[2] || "") : ""; }
+  function ralDe(cor) {
+    const t = norm(cor).split(/\bC\/?\s*PINTURA EXTERNA/)[0];
+    const m = /RAL\s*(\d{4})\s*([BF])?\b/.exec(t) || (/PINTURA/.test(t) && /\b(\d{4})\s*([BF])?\b/.exec(t)); // "CINZA 9007" sem a palavra RAL
+    return m ? m[1] + (m[2] || "") : "";
+  }
 
   /* ---------- 3. pré-preenchimento da OS (formato do app-os) ---------- */
   function preencherOS(p) {
@@ -383,7 +390,8 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
       tipologia: it.tipologia || "Outra", tipoOutra: it.tipologia ? "" : titulo(it.modelo || it.descricao),
       largura: it.largura ? String(it.largura) : "", altura: it.altura ? String(it.altura) : "",
       acrescimo: it.acrescL || it.acrescA ? "Sim" : (it.medidas ? "Não" : ""), folgaL: it.acrescL ? String(it.acrescL) : "", folgaA: it.acrescA ? String(it.acrescA) : "",
-      calco: simNao(it.calco), linha: fmtLinha(it.linha), vidro: titulo(it.vidro), cor: titulo(it.cor),
+      calco: simNao(it.calco), linha: fmtLinha(it.linha), vidro: titulo(it.vidro), cor: titulo(it.corInterna || it.cor),
+      pintExt: it.cor ? (it.corExterna ? "Sim" : "Não") : "", ralExt: it.corExterna ? titulo(it.corExterna) : "",
       posFolhas: titulo(it.posFolhas), concha: titulo(it.concha), persiana: it.persiana, pedPersiana: it.persiana, acion: it.acionamento, fixacao: it.fixacao,
       refilar: simNao(it.refilamento),
     }, origem: { itemPedido: it.n, unidade: k + 1, de: it.qtde } });
@@ -485,6 +493,7 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     cmp(g, "Linha", it.linha, d.linha, mesmaLinha, partesLinha(it.linha).length > 1 || partesLinha(d.linha).length > 1 ? "Linha conjugada: as duas linhas precisam bater" : "");
     cmp(g, "Vidro", it.vidro, d.vidro, eqTxt);
     cmp(g, "Cor", it.cor, d.cor, (a, b) => it.ral ? ralDe(b) === it.ral : eqTxt(a, b), it.ral ? "Compara o código RAL" : "");
+    if (it.corExterna) cmp(g, "Pintura externa", titulo(it.corExterna), d.pintExt === "Sim" ? d.ralExt : d.pintExt === "Não" ? "Não" : "", eqTxt);
     cmp(g, "Instalação", it.fixacao, d.fixacao, (a, b) => norm(a) === norm(b));
     const mm = (vp, vo) => Math.abs(+vp - +digitos(vo)) <= tol;
     cmp(g, "Largura (sem acréscimo)", it.largura, d.largura, mm, `Tolerância ±${tol} mm`);
@@ -863,7 +872,7 @@ function corTxt(d){
 function corPartes(txt){
   const t=String(txt||""), u=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   if(/ANODIZ/.test(u)){ const resto=t.replace(/anodiza[çc][ãa]o/i,"").replace(/\b(fosc[oa]|brilhante)\b/ig,"").trim(); return {corTipo:"Anodização",corAnod:resto?resto[0].toUpperCase()+resto.slice(1).toLowerCase():"",corBrilho:/FOSC/.test(u)?"Fosco":/BRILHANTE/.test(u)?"Brilhante":""}; }
-  const m=/RAL\s*(\d{4})\s*([BF])?\b/.exec(u);
+  const m=/RAL\s*(\d{4})\s*([BF])?\b/.exec(u)||(/PINTURA/.test(u)&&/\b(\d{4})\s*([BF])?\b/.exec(u));
   if(/PINTURA|RAL/.test(u)) return {corTipo:"Pintura eletrostática",corRal:m?m[1]:"",corBrilho:m&&m[2]==="B"||/BRILHANTE/.test(u)?"Brilhante":m&&m[2]==="F"||/FOSC/.test(u)?"Fosco":""};
   return {};
 }
@@ -1526,7 +1535,18 @@ function exemploRemedicao(){
 }
 
 /* ---------- pedido de venda: anexar, montar a OS, conferir ---------- */
-const TRAVA_ITEM=["tipologia","largura","altura","acrescimo","folgaL","folgaA","calco","linha","vidro","corTipo","corRal","corAnod","corBrilho","posFolhas","fecho","fechoOutro","persiana","acion","fixacao"];
+const TRAVA_ITEM=["tipologia","largura","altura","acrescimo","folgaL","folgaA","calco","linha","vidro","corTipo","corRal","corAnod","corBrilho","posFolhas","fecho","fechoOutro","pintExt","ralExt","persiana","acion","fixacao"];
+// o que o modelo do pedido traz além da tipologia (bandeira, tela, persiana...) vai junto com o item
+function extrasDoModelo(it){
+  const u=String(it.modelo||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\s+/g," ").trim();
+  const desc=String(it.descricao||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
+  const x={};
+  if(/MOSQUIT/.test(u)) x.tela=/3\W{0,2}\s*TRILHO|TERCEIRO TRILHO/.test(u)?"Tela mosquiteira (3º trilho)":"Tela mosquiteira";
+  if(u&&!/^\d+\s*FOLHAS?\s*(DE\s*)?(CORRER|GIRO|ABRIR)\.?$/.test(u)) x.modelo=String(it.modelo).trim();
+  x.porta=/\bPORTA\b/.test(desc)?"Sim":/\bJANELA\b/.test(desc)?"Não":"";
+  return x;
+}
+const capit=s=>{ s=String(s||"").trim().toLowerCase(); return s?s[0].toUpperCase()+s.slice(1):""; };
 function fmtCampo(f,d){ const v=d[f.k]; if(v==null||v===""||(Array.isArray(v)&&!v.length)) return ""; if(f.t==="date") return fmtD(v); if(Array.isArray(v)) return v.join(", "); return f.u?`${v} ${f.u}`:String(v); }
 // formato "ATÉ 5 DIAS ÚTEIS PARA REMEDIÇÃO, APÓS REMEDIÇÃO 30 A 35 DIAS ÚTEIS PARA INSTALAÇÃO": completa a faixa e o marco
 function ajustarPrazo(p){
@@ -1549,8 +1569,15 @@ function aplicarPedidoVenda(p,arquivo){
   OS.pedido={}; OS.travados=[];
   for(const [k,v] of Object.entries(r.pedido)) if(v!==""&&v!=null){ OS.pedido[k]=v; OS.travados.push(k); }
   OS.itens=r.itens.map(x=>{ const it=novoItem(); it.origem=x.origem; it.travados=[];
-    const cp=x.campos.cor?corPartes(x.campos.cor):{}; const campos={...x.campos,...cp}; if(cp.corTipo) campos.cor=corTxt(campos); delete campos.concha; // o fecho é sempre escolhido pelo vendedor (o pedido só diz "concha"/"padrão")
+    const cp=x.campos.cor?corPartes(x.campos.cor):{}; const campos={...x.campos,...cp}; if(cp.corTipo) campos.cor=corTxt(campos); delete campos.concha;
+    // fecho: só quando o pedido diz qual é (cega, trava e mola, leve toque...); "padrão" fica para o vendedor escolher
+    const ip=p.itens.find(i=>i.n===x.origem.itemPedido)||{};
+    const ex=extrasDoModelo(ip);
+    if(ex.tela){ campos.acess="Sim"; campos.acessLista=["Outros"]; campos.acessOutros=ex.tela; }
+    if(/^Giro/.test(campos.tipologia||"")&&ex.porta) campos.portaGiro=ex.porta;
+    if(ex.modelo) campos.obsAtenua="Conforme pedido: "+capit([ip.descricao,ex.modelo].filter(Boolean).join(", ").replace(/\.+$/,""))+".";
     for(const [k,v] of Object.entries(campos)) if(v!==""&&v!=null){ it.campos[k]=v; if(TRAVA_ITEM.includes(k)&&!(k==="tipologia"&&v==="Outra")) it.travados.push(k); }
+    const fc=fechoDe(ip.concha); if(fc.fecho&&fc.fecho!=="Outro"){ it.campos.fecho=fc.fecho; it.campos.concha=fechoTxt(it.campos); } // vem marcado, mas o vendedor pode trocar
     return it; });
   OS.pedidoVenda={arquivo,lidoEm:new Date().toISOString(),por:S.user.nome,dados:p};
   hist(OS,`Pedido de venda ${p.numero} anexado (${arquivo})`);
