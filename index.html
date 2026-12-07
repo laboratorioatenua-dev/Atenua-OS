@@ -666,7 +666,7 @@ const ITEM = [
   {k:"acessOutros",l:"Outros acessórios",t:"text",se:d=>d.acess==="Sim"&&(d.acessLista||[]).includes("Outros")},
   {k:"embalagem",l:"Embalagem",t:"radio",op:["Simples","Caixa de madeira"],w:1},
   {k:"marco",l:"Marco",t:"radio",op:["Marco desmontado","Marco montado"],w:1},
-  {k:"forn",l:"Fornecimento",t:"check",op:["Arremates","Cantoneira","Chapa lisa","Soleira","Contramarco","Tampa de madeira","Nenhum"]},
+  {k:"forn",l:"Acabamentos ou complementos",t:"check",op:["Arremates","Cantoneira","Chapa lisa","Soleira","Contramarco","Tampa de madeira","Nenhum"]},
  ]},
  {id:"rem",titulo:"Remoção e empecilhos",pg:2,campos:[
   {k:"remocao",l:"Necessário remoção",t:"yn",w:1},
@@ -1510,7 +1510,7 @@ const REMED=[
  {id:"rconf",titulo:"Confirme o produto",campos:["tipologia","tipoOutra","vista","linha","vidro","corTipo","corNome","corRal","corAnod","corBrilho","cor","posFolhas","fecho","fechoOutro","concha","pintExt","ralExt","fixacao","portaGiro","tipoGiro","sentido","persiana","acion","volt"].map(F)},
  {id:"rmed",titulo:"Medidas (sem ver as do vendedor)",campos:["largura","altura"].map(F)},
  {id:"rvao",titulo:"Vão e instalação",campos:["posicao","ponto","materialVao","contramarco","refilar","tipoContramarco"].map(F)},
- {id:"race",titulo:"Marco e fornecimento",campos:["marco","forn"].map(F)},
+ {id:"race",titulo:"Marco e acabamentos ou complementos",campos:["marco","forn"].map(F)},
  {id:"rrem",titulo:"Remoção e empecilhos",campos:["remocao","remTipo","remParcial","remResp","afastPeca","requadro","matRemovido","rodape","rodapeResp","empecilho","empecilhoQual"].map(F)},
  {id:"robs",titulo:"Observações do remedidor",campos:[{k:"obsRemed",l:"Observações técnicas",t:"area",opt:true,ph:"O que o projeto precisa saber"}]},
 ];
@@ -1583,7 +1583,7 @@ function comparar(it){
   return rows;
 }
 function tabelaComparacao(o){
-  const sec=h("section",{class:"card"},h("h2",{},"Vendedor x remedidor"),h("div",{class:"small muted"},`Medidas: até ${TOL_MM} mm de diferença é normal. Produto, persiana, marco, fornecimento e remoção: qualquer diferença aparece em vermelho.`));
+  const sec=h("section",{class:"card"},h("h2",{},"Vendedor x remedidor"),h("div",{class:"small muted"},`Medidas: até ${TOL_MM} mm de diferença é normal. Produto, persiana, marco, acabamentos ou complementos e remoção: qualquer diferença aparece em vermelho.`));
   o.itens.forEach((it,i)=>{
     const rows=comparar(it); const nBad=rows.filter(r=>!r.ok).length;
     sec.append(h("div",{class:"row",style:"margin-top:6px"},h("h3",{},`Item ${i+1} · ${it.campos.ambiente}`),h("div",{class:"sp"}),nBad?h("span",{class:"chip bad dot"},`${nBad} divergência${nBad>1?"s":""}`):h("span",{class:"chip ok dot"},"Confere")));
