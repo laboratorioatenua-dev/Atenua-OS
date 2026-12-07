@@ -600,7 +600,8 @@ const PEDIDO = [
   {k:"estac",l:"Fácil acesso de estacionamento",t:"yn",w:1},
   {k:"zonaAzul",l:"Zona azul",t:"yn",w:1},
   {k:"vaga",l:"Vaga disponível",t:"yn",w:1},
-  {k:"local",l:"Local trata-se de",t:"check",op:["Prédio","Escritório","Casa","Empresa","Reforma","Obra","Ocupado","Comercial"]},
+  {k:"local",l:"Local trata-se de",t:"check",op:["Prédio","Escritório","Casa","Empresa"]},
+  {k:"situacao",l:"Situação do imóvel",t:"check",op:["Comercial","Ocupado","Vazio","Em obra"]},
   {k:"acesso",l:"Acesso ao andar",t:"check",op:["Içamento","Elevador","Escada","Andaime"],w:1},
  ]},
 ];
@@ -1519,7 +1520,12 @@ const clone=v=>Array.isArray(v)?v.slice():v;
 function hist(o,txt){ o.historico.push({em:new Date().toISOString(),por:S.user.nome,txt}); }
 const distribui=u=>!!(u&&(USUARIOS.find(x=>x.nome===u.nome)||{}).distribui);
 function minhasOS(){ const u=S.user; if(u.perfil==="auditoria") return LISTA; if(u.perfil==="remedidor") return LISTA.filter(o=>o.remedidor===u.nome||(distribui(u)&&o.remedidor&&o.status==="em_remedicao")); return LISTA.filter(o=>o.vendedor===u.nome); }
-function abrirOS(o){ OS=o; S.editItem=null; const p=S.user.perfil;
+// Local x situação do imóvel (07/12/2026): OS antigas tinham Comercial, Ocupado, Reforma e Obra dentro de "Local".
+function migrarLocal(o){ const P=o&&o.pedido; if(!P||!Array.isArray(P.local)||P.situacao) return;
+  const mapa={Comercial:"Comercial",Ocupado:"Ocupado",Reforma:"Em obra",Obra:"Em obra"}, sit=[];
+  for(const v of P.local) if(mapa[v]&&!sit.includes(mapa[v])) sit.push(mapa[v]);
+  if(sit.length){ P.situacao=sit; P.local=P.local.filter(v=>!mapa[v]); } }
+function abrirOS(o){ migrarLocal(o); OS=o; S.editItem=null; const p=S.user.perfil;
   S.view = p==="vendedor"&&o.status==="rascunho" ? "resumo" : p==="remedidor"&&(o.status==="em_remedicao"||o.status==="pendencias") ? "remedicao" : "os";
   render(); scrollTo(0,0); }
 function irLista(){ S.view="lista"; OS=null; render(); scrollTo(0,0); }
@@ -2146,7 +2152,7 @@ function preencherExemplo(){
   if(!OS||OS.status!=="rascunho") OS=novaOS();
   OS.exemplo=true; OS.aceite={nome:"",assinatura:null};
   aplicarPedidoVenda(pedidoExemplo(),"Pedido de exemplo.pdf");
-  Object.assign(OS.pedido,{referencia:"Em frente à praça",estac:"Não",zonaAzul:"Sim",vaga:"Não",local:["Prédio","Ocupado"],acesso:["Elevador","Escada"]});
+  Object.assign(OS.pedido,{referencia:"Em frente à praça",estac:"Não",zonaAzul:"Sim",vaga:"Não",local:["Prédio"],situacao:["Ocupado"],acesso:["Elevador","Escada"]});
   const resto={fecho:"Concha com trava e mola",concha:"Concha com trava e mola",vista:"Externo",dataMed:hoje,respMed:S.user.nome,afastar:"65",pintExt:"Não",posicao:"Interno",portaGiro:"Não",materialVao:"Alvenaria",contramarco:"Sem contramarco",
     acess:"Não",embalagem:"Simples",marco:"Marco desmontado",forn:["Nenhum"],remocao:"Não",rodape:"Não",empecilho:"Não tem empecilho",obsCliente:"Nenhuma",obsAtenua:"Nenhuma"};
   const [it1,it2]=OS.itens;
