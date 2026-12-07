@@ -1366,9 +1366,21 @@ function telaItem(main){
 }
 
 // as 4 paredes do croqui, como no modelo: vista de cima embaixo à esquerda, corte lateral à direita (desenho de 900 x 600)
-const CQ_FORMAS_PADRAO=[{t:"hach",x:60,y:440,w:150,h:60},{t:"hach",x:390,y:440,w:150,h:60},{t:"hach",x:700,y:90,w:60,h:150},{t:"hach",x:700,y:360,w:60,h:150}];
-function desenhaFormas(c,fm,sel){
+const CQ_FORMAS_PADRAO=[{t:"frente",x:40,y:30,w:330,h:250},
+  {t:"hach",x:60,y:440,w:150,h:60},{t:"hach",x:390,y:440,w:150,h:60},{t:"txt",s:"LADO EXTERNO",x:200,y:395,w:200,h:30},{t:"txt",s:"LADO INTERNO",x:200,y:555,w:200,h:30},
+  {t:"hach",x:700,y:90,w:60,h:150},{t:"hach",x:700,y:360,w:60,h:150},{t:"txt",s:"EXT",x:610,y:285,w:70,h:30},{t:"txt",s:"INT",x:800,y:285,w:70,h:30}];
+function desenhaFormas(c,fm,sel,d){
+  d=d||{};
   for(const f of fm){
+    if(f.t==="txt"){ c.save(); c.fillStyle="#10202a"; c.font=`700 ${Math.round(f.h*.8)}px sans-serif`; c.textAlign="center"; c.textBaseline="middle"; c.fillText(f.s,f.x+f.w/2,f.y+f.h/2,f.w); c.restore(); continue; }
+    if(f.t==="frente"){ const ww=Math.max(20,f.w-34), wh=Math.max(20,f.h-34);
+      if(d.tipologia){ const t=document.createElement("canvas"); t.width=Math.round(ww*2); t.height=Math.round(wh*2); drawTipo(t,d.tipologia,{bg:"#ffffff"}); c.drawImage(t,f.x,f.y,ww,wh); }
+      else { c.fillStyle="#f2f2f2"; c.fillRect(f.x,f.y,ww,wh); c.fillStyle="#888"; c.font="600 18px sans-serif"; c.textAlign="center"; c.textBaseline="middle"; c.fillText("Escolha a tipologia",f.x+ww/2,f.y+wh/2,ww); }
+      const fs=Math.max(12,Math.min(20,f.h/12)); c.save(); c.fillStyle="#10202a"; c.strokeStyle="#10202a"; c.lineWidth=1.5; c.font=`700 ${fs}px sans-serif`; c.textAlign="center"; c.textBaseline="middle";
+      const ly=f.y+wh+8; c.beginPath(); c.moveTo(f.x+4,ly); c.lineTo(f.x+ww-4,ly); c.moveTo(f.x+4,ly-5); c.lineTo(f.x+4,ly+5); c.moveTo(f.x+ww-4,ly-5); c.lineTo(f.x+ww-4,ly+5); c.stroke();
+      c.fillText(`L = ${d.largura?d.largura+" mm":"?"}`,f.x+ww/2,ly+fs*.9,ww);
+      const lx=f.x+ww+8; c.beginPath(); c.moveTo(lx,f.y+4); c.lineTo(lx,f.y+wh-4); c.moveTo(lx-5,f.y+4); c.lineTo(lx+5,f.y+4); c.moveTo(lx-5,f.y+wh-4); c.lineTo(lx+5,f.y+wh-4); c.stroke();
+      c.translate(lx+fs*.9,f.y+wh/2); c.rotate(-Math.PI/2); c.fillText(`H = ${d.altura?d.altura+" mm":"?"}`,0,0,wh); c.restore(); continue; }
     if(f.t==="hach"){ c.save(); c.fillStyle="#fff"; c.fillRect(f.x,f.y,f.w,f.h); c.beginPath(); c.rect(f.x,f.y,f.w,f.h); c.clip(); c.lineWidth=2; c.strokeStyle="#333"; c.beginPath(); for(let k=-f.h;k<f.w;k+=11){ c.moveTo(f.x+k,f.y+f.h); c.lineTo(f.x+k+f.h,f.y); } c.stroke(); c.restore(); }
     else { c.fillStyle=f.t==="nova"?"#f5d21e":"#262626"; c.fillRect(f.x,f.y,f.w,f.h); }
     c.lineWidth=2.5; c.strokeStyle="#10202a"; c.strokeRect(f.x,f.y,f.w,f.h);
@@ -1386,7 +1398,7 @@ function secCroqui(it,opts={}){
   const bg=h("canvas",{width:W0,height:H0,class:"cq-bg","aria-hidden":"true"});
   const fg=h("canvas",{width:W0,height:H0,class:"cq-fg","aria-label":"Área de desenho do croqui"});
   const box=h("div",{class:"cq"},bg,fg);
-  function desenhaBase(semSel){ const c=bg.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,W0,H0); desenhaFormas(c,fm,semSel?null:sel); }
+  function desenhaBase(semSel){ const c=bg.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,W0,H0); desenhaFormas(c,fm,semSel?null:sel,it.campos); }
   function desenhaTracos(){
     const c=fg.getContext("2d"); c.clearRect(0,0,W0,H0); c.lineCap="round"; c.lineJoin="round";
     for(const s of st){
@@ -1399,7 +1411,7 @@ function secCroqui(it,opts={}){
   }
   function guardar(){
     if(!st.length&&!fm.length){ if(it.croqui&&it.croqui.tipo==="desenho") it.croqui=null; mexeu(); return; }
-    const o=document.createElement("canvas"); o.width=W0; o.height=H0; const c=o.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,W0,H0); desenhaFormas(c,fm,null); c.drawImage(fg,0,0);
+    const o=document.createElement("canvas"); o.width=W0; o.height=H0; const c=o.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,W0,H0); desenhaFormas(c,fm,null,it.campos); c.drawImage(fg,0,0);
     it.croqui={tipo:"desenho",data:o.toDataURL("image/png"),w:W0,h:H0,ts:new Date().toISOString(),por:S.user.nome,strokes:st.slice(),formas:fm.map(f=>({...f}))};
     mexeu();
   }
@@ -1437,14 +1449,15 @@ function secCroqui(it,opts={}){
     return b; });
   function usar(k){ tool=k; ferr.forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.tool===k))); fg.style.cursor=k==="text"?"text":k==="move"?"move":"crosshair"; if(k!=="move") escolher(null); else acoesPeca(); }
   const novaPeca=t=>{ const f=t==="hach"?{t,x:400,y:250,w:120,h:60}:t==="nova"?{t,x:330,y:280,w:240,h:30}:{t,x:330,y:285,w:240,h:20}; fm.push(f); usar("move"); escolher(fm.length-1); guardar(); };
+  const bFrente=h("button",{type:"button",onclick:()=>{ const i=fm.findIndex(f=>f.t==="frente"); if(i>=0){ usar("move"); escolher(i); toast("O desenho da peça já está no croqui"); return; } fm.unshift({t:"frente",x:40,y:30,w:330,h:250}); usar("move"); escolher(0); guardar(); }},"+ Desenho da peça");
   const bGirar=h("button",{type:"button",onclick:()=>{ const f=fm[sel]; if(!f) return; const cx=f.x+f.w/2, cy=f.y+f.h/2; [f.w,f.h]=[f.h,f.w]; f.x=snap(cx-f.w/2); f.y=snap(cy-f.h/2); limita(f); desenhaBase(); guardar(); }},"Girar");
   const bApagarP=h("button",{type:"button",class:"danger",onclick:()=>{ if(sel==null) return; fm.splice(sel,1); escolher(null); guardar(); }},"Apagar peça");
   const pecas=h("div",{class:"seg cq-tools cq-pecas"},h("span",{class:"small muted"},"Peças:"),
     h("button",{type:"button",class:"pc-hach",onclick:()=>novaPeca("hach")},"+ Parede"),
     h("button",{type:"button",class:"pc-nova",onclick:()=>novaPeca("nova")},"+ Amarela"),
-    h("button",{type:"button",class:"pc-exist",onclick:()=>novaPeca("exist")},"+ Preta"),bGirar,bApagarP);
+    h("button",{type:"button",class:"pc-exist",onclick:()=>novaPeca("exist")},"+ Preta"),bFrente,bGirar,bApagarP);
   const dicaPeca=h("div",{class:"small muted cq-dicapeca"},"Mover peças: arraste a peça e puxe a bolinha azul para mudar o tamanho.");
-  function acoesPeca(){ bGirar.disabled=bApagarP.disabled=sel==null; dicaPeca.hidden=tool!=="move"; }
+  function acoesPeca(){ bApagarP.disabled=sel==null; bGirar.disabled=sel==null||!fm[sel]||fm[sel].t==="txt"||fm[sel].t==="frente"; dicaPeca.hidden=tool!=="move"; }
   const limparConf=h("div",{class:"inline-confirm",hidden:true},"Apagar todo o croqui? As paredes voltam para o lugar inicial.",
     h("button",{type:"button",class:"danger",onclick:()=>{ st.length=0; fm.splice(0,fm.length,...CQ_FORMAS_PADRAO.map(f=>({...f}))); sel=null; it.croqui=null; mexeu(); limparConf.hidden=true; desenhaBase(); desenhaTracos(); }},"Apagar"),
     h("button",{type:"button",onclick:()=>{limparConf.hidden=true;}},"Cancelar"));
@@ -2041,7 +2054,10 @@ function montarPDF(em){
     const L=+d.largura, A=+d.altura, ar=Math.max(.25,Math.min(4,L/A));
     const cvW=ar>=1?1000:Math.round(1000*ar), cvH=ar>=1?Math.round(1000/ar):1000;
     const cv=document.createElement("canvas"); cv.width=cvW; cv.height=cvH; drawTipo(cv,d.tipologia,{bg:"#ffffff"});
-    const cq=X.croqui;
+    const cq=X.croqui, cheio=cq&&cq.tipo==="desenho"&&(cq.formas||[]).some(f=>f.t==="frente");
+    if(cheio){ doc.setFontSize(7); doc.text(txt(`${it.final&&OS.remedicao?"Croqui do remedidor":"Croqui"} · ${cq.por} · ${fmtDT(cq.ts)}`),M+W-3,y+5.5,{align:"right"}); doc.setFontSize(8);
+      imagemEm(cq.data,"PNG",M+2,y+13,W-4,boxH-15,cq.w,cq.h); }
+    else {
     const dx=M+20, dy=y+16, dw=(cq?W/2:W)-40, dh=boxH-34;
     if(cq){ const cx=M+W/2; doc.setDrawColor(170); doc.line(cx,y+14,cx,y+boxH-2); doc.setDrawColor(40);
       doc.setFont("helvetica","bold"); doc.text(it.final&&OS.remedicao?"Croqui do remedidor":"Croqui",cx+4,y+18); doc.setFont("helvetica","normal");
@@ -2054,6 +2070,7 @@ function montarPDF(em){
     doc.line(ix+iw+4,iy,ix+iw+4,iy+ih); doc.line(ix+iw+2.5,iy,ix+iw+5.5,iy); doc.line(ix+iw+2.5,iy+ih,ix+iw+5.5,iy+ih);
     { const ta=txt(`A = ${A} mm${d.acrescimo==="Sim"?` (+${d.folgaA})`:""}`); doc.text(ta,ix+iw+9,iy+ih/2+doc.getTextWidth(ta)/2,{angle:90}); }
     doc.setFont("helvetica","bold"); doc.text(txt(`LADO ${String(d.vista||"").toUpperCase()}`),M+(cq?W/4:W/2),y+boxH-3,{align:"center"}); doc.setFont("helvetica","normal");
+    }
     y+=boxH;
     // página 3: fotos
     pagina({item:i,titulo:"Fotos",pagina:3});
@@ -2129,7 +2146,7 @@ function preencherExemplo(){
   Object.assign(it2.campos,resto,{ambiente:"Sala"});
   if(ehRosa(OS)) for(const it of OS.itens) for(const k of SO_REMED) delete it.campos[k]; // OS rosa: o remedidor preenche
   for(const it of OS.itens){ it.fotos={frente:fotoExemplo("Vão inteiro, de frente"),largura:fotoExemplo("Trena na largura","h"),altura:fotoExemplo("Trena na altura","v"),piso:fotoExemplo("Piso / soleira do vão","p")}; }
-  it1.croqui={tipo:"desenho",exemploStrokes:true,formas:[...CQ_FORMAS_PADRAO.map(f=>({...f})),{t:"exist",x:210,y:445,w:180,h:20},{t:"nova",x:190,y:500,w:220,h:28},{t:"exist",x:705,y:240,w:20,h:120},{t:"nova",x:760,y:225,w:28,h:150}],strokes:[{tool:"pen",pts:[[210,100],[690,100],[690,500],[210,500],[210,100]]},{tool:"pen",pts:[[450,100],[450,500]]},{tool:"pen",pts:[[300,300],[400,300]]},{tool:"pen",pts:[[600,300],[500,300]]},{tool:"text",x:330,y:70,t:"1025"},{tool:"text",x:570,y:70,t:"1025"},{tool:"text",x:450,y:30,t:"caixa da persiana em cima"},{tool:"text",x:450,y:575,t:"motor lado direito"},{tool:"pen",pts:[[700,480],[760,520],[740,470]]}]};
+  it1.croqui={tipo:"desenho",exemploStrokes:true,formas:[...CQ_FORMAS_PADRAO.map(f=>({...f})),{t:"exist",x:210,y:445,w:180,h:20},{t:"nova",x:190,y:500,w:220,h:28},{t:"exist",x:705,y:240,w:20,h:120},{t:"nova",x:760,y:225,w:28,h:150}],strokes:[{tool:"text",x:640,y:570,t:"motor lado direito"}]};
   { const sc=secCroqui(it1); sc.atualizarBase(); }
   S.view="resumo"; salvar(); render(); scrollTo(0,0); toast("Exemplo montado a partir de um pedido com 2 peças");
 }
