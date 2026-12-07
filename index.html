@@ -121,7 +121,22 @@ textarea{min-height:80px;resize:vertical}
 @media (min-width:700px){.modal-bg{align-items:center}}
 .login{max-width:420px;width:100%;margin:8vh auto 0}
 .login img{width:180px;max-width:100%}
+.cq{position:relative;width:100%;max-width:100%;aspect-ratio:3/2;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.cq canvas{position:absolute;inset:0;width:100%;height:100%}
+.cq-fg{touch-action:none;cursor:crosshair}
+.cq-txt{position:absolute;display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);width:min(260px,90%)}
+.cq-txt input{min-height:36px;padding:6px 8px}.cq-txt button{min-height:36px;padding:4px 10px}
+.cq-tools button{min-height:40px}
 #sync{font-size:11px;margin-right:8px;white-space:nowrap}
+.cq-fullbtn{font-weight:700;color:var(--accent)}
+.cq-dica{display:none;color:var(--muted)}
+.cq-wrap.cq-full{position:fixed;inset:0;z-index:1000;background:var(--bg);padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.cq-wrap.cq-full>*{flex:none}
+.cq-wrap.cq-full .cq{margin:0 auto}
+.cq-wrap.cq-full .cq-tools button{min-height:36px;padding:4px 10px}
+.cq-wrap.cq-full .cq-tools{flex-wrap:wrap;gap:6px}
+.cq-wrap.cq-full .cq-tools button{white-space:nowrap;flex:0 0 auto}
+@media (orientation:portrait){.cq-wrap.cq-full .cq-dica{display:block;text-align:center}}
 body.noscroll{overflow:hidden}
 .chip.neutral{background:var(--surface-2);color:var(--muted)} .chip.info{background:var(--accent-soft);color:var(--accent)} .chip.bad{background:var(--danger-soft);color:var(--danger)}
 .warnbox{border-color:var(--warn);background:var(--warn-soft)}
@@ -132,25 +147,6 @@ body.noscroll{overflow:hidden}
 .cmp th,.cmp td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .cmp thead th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .cmp tr.bad td,.cmp tr.bad th{background:var(--danger-soft);color:var(--danger)}
-.cq-box{display:flex;flex-direction:column;gap:8px;margin-top:10px}
-.cq-img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:zoom-in}
-.cq-foto{margin:0}.cq-foto img{max-height:220px;width:auto;max-width:100%;border:1px solid var(--line);border-radius:8px}
-.cq-area{position:relative}
-.cq-wrap .cq-img{touch-action:auto}
-.cq-wrap.cq-full .cq-img{touch-action:none;cursor:pointer;margin:0 auto;display:block}
-.cq-soedit,.cq-wrap .cq-topo .small{display:none}
-.cq-wrap.cq-full .cq-soedit,.cq-wrap.cq-full .cq-topo .small{display:inline}
-.cq-wrap.cq-full .cq-tools.cq-soedit{display:flex}
-.cq-wrap.cq-full{position:fixed;inset:0;z-index:1000;background:var(--bg);padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
-.cq-topo{display:flex;flex-direction:column;gap:6px}
-.cq-wrap.cq-full .cq-topo button{min-height:38px;padding:4px 12px}
-.cq-tools{flex-wrap:wrap;gap:6px}
-.cq-menu{position:absolute;display:flex;gap:6px;background:var(--surface);padding:6px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3);z-index:5}
-.cq-menu button{min-height:40px;padding:4px 12px;font-weight:700}
-.cq-menu .amarela{background:#f5d21e;color:#1b2a30;border-color:#b89a00}
-.cq-menu .preta{background:#2e2e2e;color:#fff;border-color:#000}
-.cq-zoom{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:8px;color:#fff}
-.cq-zoom img{max-width:100%;max-height:calc(100% - 30px);background:#fff;border-radius:6px}
 .cq-par{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cq-par figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
 .cq-par img{border:1px solid var(--line);border-radius:6px;background:#fff}
@@ -652,10 +648,6 @@ const ITEM = [
   {k:"tipoGiro",l:"Tipo",t:"radio",op:["Trava retrátil","Janelão"],w:1,se:d=>temGiro(d)&&d.portaGiro==="Sim",so:temGiro},
   {k:"sentido",l:"Sentido de abertura (vista interna)",t:"radio",op:["Para dentro","Para fora"],se:d=>temGiro(d)&&d.portaGiro==="Sim",so:temGiro},
  ]},
- {id:"des",titulo:"Desenho",pg:9,campos:[
-  {k:"cqPecas",l:"Peças do desenho",t:"hidden",opt:true,pdf:false},
-  {k:"cqNota",l:"Nota no desenho",t:"text",opt:true,ph:"Ex.: motor do lado direito"},
- ]},
  {id:"vao",titulo:"Características do vão",pg:2,campos:[
   {k:"materialVao",l:"Material do vão",t:"radio",op:["Madeira","Alvenaria","Dry wall"],w:1},
   {k:"contramarco",l:"Contramarco",t:"radio",op:["Sem contramarco","Contramarco de ferro","Contramarco de alumínio"],w:1},
@@ -850,67 +842,6 @@ function drawTipo(cv,tipo,opts={}){
   c.font=`600 ${Math.round(Math.min(ww,h2)*.18)}px sans-serif`; c.textAlign="center"; c.textBaseline="middle"; c.fillStyle=ink;
   c.fillText(tipo==="Fixo"?"FIXO":"?",x+ww/2,y+h2/2);
 }
-/* ---------- desenho do item (vista frontal, superior e lateral), gerado a partir dos campos ---------- */
-const CQ_W=1200, CQ_H=960;
-// regiões das vistas editáveis (coordenadas do desenho 1200 x 960)
-const CQ_VISTA={sup:{x:20,y:520,w:620,h:365,nome:"vista superior"},lat:{x:660,y:60,w:525,h:825,nome:"vista lateral"}};
-const CQ_PECA={nova:{fill:"#f5d21e",nome:"Esquadria Atenua"},exist:{fill:"#2e2e2e",nome:"Existente / obstáculo"}};
-function cqVistaDe(x,y){ for(const [k,v] of Object.entries(CQ_VISTA)) if(x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h) return k; return null; }
-function drawCroqui(cv,d,opts={}){
-  d=d||{}; cv.width=CQ_W; cv.height=CQ_H;
-  const c=cv.getContext("2d"), INK="#1b2a30";
-  c.fillStyle="#fff"; c.fillRect(0,0,CQ_W,CQ_H); c.lineJoin="miter"; c.lineCap="butt";
-  const temPers=temPersiana(d)&&d.persiana==="Sim";
-  const pecas=Array.isArray(d.cqPecas)?d.cqPecas:[];
-  const txt=(t,x,y,o={})=>{ c.save(); c.fillStyle=o.cor||INK; c.font=`${o.b?"700":"500"} ${o.s||26}px sans-serif`; c.textAlign=o.a||"center"; c.textBaseline=o.bl||"middle"; if(o.rot){ c.translate(x,y); c.rotate(o.rot); c.fillText(t,0,0); } else c.fillText(t,x,y,o.max); c.restore(); };
-  const ret=(x,y,w,hh,fill,lw=3,stroke=INK)=>{ if(fill){ c.fillStyle=fill; c.fillRect(x,y,w,hh); } if(lw){ c.lineWidth=lw; c.strokeStyle=stroke; c.strokeRect(x,y,w,hh); } };
-  const lin=(a,b,x,y,lw=2,cor=INK)=>{ c.beginPath(); c.moveTo(a,b); c.lineTo(x,y); c.lineWidth=lw; c.strokeStyle=cor; c.stroke(); };
-  const hachura=(x,y,w,hh)=>{ c.save(); c.fillStyle="#fff"; c.fillRect(x,y,w,hh); c.beginPath(); c.rect(x,y,w,hh); c.clip(); c.lineWidth=2.4; c.strokeStyle="#333"; c.beginPath(); for(let k=-hh;k<w;k+=13){ c.moveTo(x+k,y+hh); c.lineTo(x+k+hh,y); } c.stroke(); c.restore(); ret(x,y,w,hh,null,3); };
-  const cotaH=(x1,x2,y,t)=>{ lin(x1,y,x2,y,2); lin(x1,y-9,x1,y+9,2); lin(x2,y-9,x2,y+9,2); txt(t,(x1+x2)/2,y+24,{s:27,b:true}); };
-  const cotaV=(x,y1,y2,t)=>{ lin(x,y1,x,y2,2); lin(x-9,y1,x+9,y1,2); lin(x-9,y2,x+9,y2,2); txt(t,x+26,(y1+y2)/2,{s:27,b:true,rot:-Math.PI/2}); };
-
-  // 1. vista frontal (automática: tipologia e medidas)
-  txt(`VISTA FRONTAL${d.vista?` (lado ${d.vista.toLowerCase()})`:""}`,330,34,{s:26,b:true});
-  const L=+d.largura||0, A=+d.altura||0;
-  { const bw=500, bh=310, ar=L&&A?Math.max(.25,Math.min(4,L/A)):1.3;
-    const w=ar>=bw/bh?bw:bh*ar, hh=ar>=bw/bh?bw/ar:bh, x=60+(bw-w)/2, y=92+(bh-hh)/2;
-    if(d.tipologia){ const t=document.createElement("canvas"); t.width=Math.round(w*2); t.height=Math.round(hh*2); drawTipo(t,d.tipologia,{bg:"#fff",glass:"#e6f3f6"}); const p=Math.round(Math.min(t.width,t.height)*.06)/2; c.drawImage(t,x-p,y-p,w+2*p,hh+2*p); }
-    else { ret(x,y,w,hh,"#f4f4f4",2); txt("Escolha a tipologia",x+w/2,y+hh/2,{s:26,cor:"#888"}); }
-    if(d.tipologia==="Outra"&&d.tipoOutra) txt(String(d.tipoOutra).slice(0,40),x+w/2,y+hh/2,{s:24,b:true});
-    if(temPers) { c.save(); c.setLineDash([10,7]); ret(x,y-30,w,24,null,2); c.restore(); txt("caixa da persiana",x+w/2,y-18,{s:19}); }
-    const ac=d.acrescimo==="Sim";
-    cotaH(x,x+w,y+hh+22,L?`L = ${L} mm${ac&&d.folgaL?` (+${d.folgaL})`:""}`:"L = ?");
-    cotaV(x+w+24,y,y+hh,A?`H = ${A} mm${ac&&d.folgaA?` (+${d.folgaA})`:""}`:"H = ?");
-  }
-  lin(20,478,640,478,1.5,"#bbb"); lin(650,20,650,885,1.5,"#bbb");
-
-  // 2. vista superior: parede pronta (externo em cima, interno embaixo)
-  txt("VISTA SUPERIOR (corte horizontal)",330,508,{s:26,b:true});
-  txt("LADO EXTERNO",330,570,{s:24,b:true}); txt("LADO INTERNO",330,850,{s:24,b:true});
-  hachura(70,650,130,90); hachura(460,650,130,90);
-  // 3. vista lateral: parede pronta (externo à esquerda, interno à direita)
-  txt("VISTA LATERAL (corte vertical)",925,34,{s:26,b:true});
-  txt("EXT",745,415,{s:26,b:true}); txt("INT",1105,415,{s:26,b:true});
-  hachura(880,110,90,140); hachura(880,580,90,140);
-  if(A) cotaV(1150,250,580,`H = ${A} mm`);
-
-  // peças colocadas por quem preencheu
-  pecas.forEach(p=>{ const t=CQ_PECA[p.t]||CQ_PECA.nova; ret(p.x,p.y,p.w,p.h,t.fill,3); });
-  if(opts.sel!=null&&pecas[opts.sel]){ const p=pecas[opts.sel]; c.save(); c.setLineDash([12,8]); ret(p.x-6,p.y-6,p.w+12,p.h+12,null,3,"#0e8fa3"); c.restore();
-    c.beginPath(); c.arc(p.x+p.w,p.y+p.h,16,0,Math.PI*2); c.fillStyle="#0e8fa3"; c.fill(); c.lineWidth=3; c.strokeStyle="#fff"; c.stroke(); }
-
-  // legenda
-  { let y=755; const x=680;
-    const item=(desenha,t)=>{ desenha(x,y-12); txt(t,x+56,y,{s:21,a:"left"}); y+=34; };
-    item((a,b)=>ret(a,b,42,24,CQ_PECA.nova.fill,2),CQ_PECA.nova.nome);
-    item((a,b)=>ret(a,b,42,24,CQ_PECA.exist.fill,2),CQ_PECA.exist.nome);
-    item((a,b)=>hachura(a,b,42,24),d.materialVao&&d.materialVao!=="Alvenaria"?d.materialVao:"Alvenaria");
-  }
-  if(!pecas.length&&opts.dica) txt(opts.dica,330,792,{s:21,cor:"#888",max:600});
-  if(d.cqNota){ lin(20,898,1180,898,1.5,"#bbb"); txt(String(d.cqNota),30,930,{s:24,a:"left",b:true,cor:"#b3261e",max:1140}); }
-  return cv;
-}
-function croquiURL(d){ return drawCroqui(document.createElement("canvas"),d).toDataURL("image/png"); }
 function tipoCanvas(tipo,w,hgt,opts){ const cv=h("canvas",{width:w,height:hgt,"aria-hidden":"true"}); if(tipo) drawTipo(cv,tipo,opts); return cv; }
 function corTinta(){ const s=getComputedStyle(document.documentElement); return {ink:s.getPropertyValue("--fg").trim(),glass:s.getPropertyValue("--accent-soft").trim()}; }
 
@@ -1413,9 +1344,9 @@ function telaItem(main){
   if(it.origem) main.append(h("div",{class:"note"},`Peça ${it.origem.unidade} de ${it.origem.de} do item ${it.origem.itemPedido} do pedido. Campos marcados "do pedido" vieram do pedido de venda.`));
   if(idx>0&&!it.origem) main.append(h("div",{class:"row"},h("button",{type:"button",class:"ghost small",onclick:()=>{ const prev=OS.itens[idx-1].campos; for(const k of ["linha","vidro","corTipo","corRal","corAnod","corBrilho","cor","posFolhas","fecho","fechoOutro","concha","pintExt","ralExt","fixacao","posicao","materialVao","contramarco","refilar","tipoContramarco","embalagem","marco"]) if(prev[k]!=null) it.campos[k]=Array.isArray(prev[k])?prev[k].slice():prev[k]; mexeu(); render(); toast("Linha, vidro, cor, instalação e vão copiados do item anterior. Confira."); }},"Copiar produto e vão do item anterior")));
   if(ehRosa(OS)) main.append(h("div",{class:"note"},"OS rosa: as medidas são aproximadas e o remedidor confere na obra. Posição no vão, ponto elétrico, características do vão, data da medição e fotos extras ficam com o remedidor."));
-  const cq=secCroqui(()=>it.campos,it);
-  renderSchema(itemSchema(),it.campos,main,{trav:it.travados||null,onChange:f=>{ cq.atualizar(); if(f.k==="fixacao"&&it.campos.fixacao==="Sobreposta"&&it.campos.acrescimo!=="Sim"){ it.campos.acrescimo="Sim"; const sy=scrollY; render(); scrollTo(0,sy); toast("Sobreposta: marquei que tem acréscimo. Informe quanto em Medidas."); } }});
-  $("#sec-des",main).append(cq);
+  const cq=secCroqui(it);
+  renderSchema(itemSchema(),it.campos,main,{trav:it.travados||null,onChange:f=>{ if(["tipologia","largura","altura"].includes(f.k)) cq.atualizarBase(); if(f.k==="fixacao"&&it.campos.fixacao==="Sobreposta"&&it.campos.acrescimo!=="Sim"){ it.campos.acrescimo="Sim"; const sy=scrollY; render(); scrollTo(0,sy); toast("Sobreposta: marquei que tem acréscimo. Informe quanto em Medidas."); } }});
+  main.insertBefore(cq,$("#sec-med",main));
   const fotos=h("section",{class:"sec",id:"sec-fotos"},h("h3",{},"Fotos"),
     h("div",{class:"small muted"},"Tire na hora ou escolha da galeria. Cada foto recebe data, hora, local e o seu nome; as da galeria ficam marcadas como \"da galeria\"."));
   const g=h("div",{class:"shots"});
@@ -1429,82 +1360,84 @@ function telaItem(main){
         h("button",{type:"button",class:"primary",onclick:()=>{ const e=validarItem(it); if(e.length){ marcarErros(e); toast(e.length===1?"Falta 1 informação":`Faltam ${e.length} informações`); } else { S.view="resumo"; render(); scrollTo(0,0); toast(`Item ${idx+1} completo`); } }},"Concluir item"));
 }
 
-// desenho do item: vista frontal automática + parede pronta nas vistas superior e lateral, onde se colocam as peças
-function secCroqui(campos,it,opts={}){
-  const D=()=>{ const d=campos(); return d; };
-  const dono=opts.dono||campos;
-  const lista=()=>{ const d=dono(); if(!Array.isArray(d.cqPecas)) d.cqPecas=[]; return d.cqPecas; };
-  const cv=h("canvas",{width:CQ_W,height:CQ_H,class:"cq-img",role:"img","aria-label":"Desenho do item: vista frontal, superior e lateral"});
-  let sel=null, edit=false, arrasto=null;
-  const DICA="Toque em Editar desenho e coloque as peças";
-  const desenha=()=>drawCroqui(cv,D(),{sel:edit?sel:null,dica:edit?"Toque num lugar vazio para colocar uma peça":DICA});
-  const guardar=()=>{ const d=dono(); if(d.cqPecas&&!d.cqPecas.length) delete d.cqPecas; mexeu(); };
-  const pt=e=>{ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*CQ_W/r.width,(e.clientY-r.top)*CQ_H/r.height]; };
-  const snap=v=>Math.round(v/5)*5;
-  const dentro=p=>{ const v=CQ_VISTA[p.v]||CQ_VISTA.sup; p.w=Math.max(10,Math.min(p.w,v.w)); p.h=Math.max(10,Math.min(p.h,v.h)); p.x=Math.max(v.x,Math.min(p.x,v.x+v.w-p.w)); p.y=Math.max(v.y,Math.min(p.y,v.y+v.h-p.h)); };
-  // barra de ações da peça escolhida
-  const bGirar=h("button",{type:"button",onclick:()=>{ const p=lista()[sel]; if(!p) return; const cx=p.x+p.w/2, cy=p.y+p.h/2; [p.w,p.h]=[p.h,p.w]; p.x=snap(cx-p.w/2); p.y=snap(cy-p.h/2); dentro(p); desenha(); guardar(); }},"Girar");
-  const bCor=h("button",{type:"button",onclick:()=>{ const p=lista()[sel]; if(!p) return; p.t=p.t==="nova"?"exist":"nova"; desenha(); guardar(); }},"Trocar cor");
-  const bApagar=h("button",{type:"button",class:"danger",onclick:()=>{ if(sel==null) return; lista().splice(sel,1); sel=null; acoes(); desenha(); guardar(); }},"Apagar peça");
-  const dicaSel=h("span",{class:"small muted"},"Toque num lugar vazio da parede para pôr uma peça. Arraste para mover e puxe a bolinha para esticar.");
-  const barraSel=h("div",{class:"seg cq-tools cq-soedit"},bGirar,bCor,bApagar);
-  const acoes=()=>{ for(const b of [bGirar,bCor,bApagar]) b.disabled=sel==null; };
-  // escolha de cor ao tocar num lugar vazio
-  let menu=null;
-  const fecharMenu=()=>{ if(menu){ menu.remove(); menu=null; } };
-  function abrirMenu(x,y,v,e){
-    fecharMenu();
-    const add=t=>{ const vert=v==="lat"; const p={t,v,w:vert?(t==="nova"?36:24):(t==="nova"?260:260),h:vert?330:(t==="nova"?36:24)}; p.x=snap(x-p.w/2); p.y=snap(y-p.h/2); dentro(p); lista().push(p); sel=lista().length-1; fecharMenu(); acoes(); desenha(); guardar(); };
-    const r=cv.getBoundingClientRect(), br=box.getBoundingClientRect();
-    menu=h("div",{class:"cq-menu",style:`left:${Math.max(4,Math.min(e.clientX-br.left-90,br.width-190))}px;top:${Math.max(4,e.clientY-br.top-70)}px`},
-      h("button",{type:"button",class:"amarela",onclick:()=>add("nova")},"Amarela"),
-      h("button",{type:"button",class:"preta",onclick:()=>add("exist")},"Preta"),
-      h("button",{type:"button",onclick:fecharMenu},"×"));
-    box.append(menu);
+function secCroqui(it,opts={}){
+  const W0=900,H0=600, d=it.campos;
+  const st=(it.croqui&&it.croqui.tipo==="desenho"&&it.croqui.strokes)?it.croqui.strokes.slice():[];
+  let tool="pen", atual=null;
+  const bg=h("canvas",{width:W0,height:H0,class:"cq-bg","aria-hidden":"true"});
+  const fg=h("canvas",{width:W0,height:H0,class:"cq-fg","aria-label":"Área de desenho do croqui"});
+  const box=h("div",{class:"cq"},bg,fg);
+  function desenhaBase(){ const c=bg.getContext("2d"); c.fillStyle="#fff"; c.fillRect(0,0,W0,H0); }
+  function desenhaTracos(){
+    const c=fg.getContext("2d"); c.clearRect(0,0,W0,H0); c.lineCap="round"; c.lineJoin="round";
+    for(const s of st){
+      if(s.tool==="text"){ c.globalCompositeOperation="source-over"; c.fillStyle="#c0261b"; c.font="600 30px sans-serif"; c.textAlign="center"; c.textBaseline="middle"; c.fillText(s.t,s.x,s.y); continue; }
+      c.globalCompositeOperation=s.tool==="eraser"?"destination-out":"source-over";
+      c.strokeStyle="#10202a"; c.lineWidth=s.tool==="eraser"?30:4;
+      c.beginPath(); s.pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y)); if(s.pts.length===1) c.lineTo(s.pts[0][0]+.1,s.pts[0][1]); c.stroke();
+    }
+    c.globalCompositeOperation="source-over";
   }
-  cv.addEventListener("pointerdown",e=>{
-    if(!edit){ return; }
-    e.preventDefault(); fecharMenu();
-    const [x,y]=pt(e), ps=lista();
-    if(sel!=null&&ps[sel]){ const p=ps[sel]; if(Math.hypot(x-(p.x+p.w),y-(p.y+p.h))<34){ arrasto={modo:"tam",p,x0:x,y0:y,w0:p.w,h0:p.h}; cv.setPointerCapture(e.pointerId); return; } }
-    for(let i=ps.length-1;i>=0;i--){ const p=ps[i]; const m=p.w<30||p.h<30?14:0; if(x>=p.x-m&&x<=p.x+p.w+m&&y>=p.y-m&&y<=p.y+p.h+m){ sel=i; arrasto={modo:"mover",p,x0:x,y0:y,px:p.x,py:p.y}; cv.setPointerCapture(e.pointerId); acoes(); desenha(); return; } }
-    const v=cqVistaDe(x,y);
-    if(sel!=null){ sel=null; acoes(); desenha(); if(!v) return; }
-    if(v) abrirMenu(x,y,v,e);
+  function guardar(){
+    if(!st.length){ if(it.croqui&&it.croqui.tipo==="desenho") it.croqui=null; mexeu(); return; }
+    const o=document.createElement("canvas"); o.width=W0; o.height=H0; const c=o.getContext("2d"); c.drawImage(bg,0,0); c.drawImage(fg,0,0);
+    it.croqui={tipo:"desenho",data:o.toDataURL("image/png"),w:W0,h:H0,ts:new Date().toISOString(),por:S.user.nome,strokes:st.slice()};
+    mexeu();
+  }
+  const pt=e=>{ const r=fg.getBoundingClientRect(); return [Math.round((e.clientX-r.left)*W0/r.width),Math.round((e.clientY-r.top)*H0/r.height)]; };
+  fg.addEventListener("pointerdown",e=>{
+    e.preventDefault(); const p=pt(e);
+    if(tool==="text") return abrirTexto(p,e);
+    fg.setPointerCapture(e.pointerId); atual={tool,pts:[p]}; st.push(atual); desenhaTracos();
   });
-  cv.addEventListener("pointermove",e=>{ if(!arrasto) return; const [x,y]=pt(e), a=arrasto, p=a.p;
-    if(a.modo==="mover"){ p.x=snap(a.px+x-a.x0); p.y=snap(a.py+y-a.y0); } else { p.w=snap(a.w0+x-a.x0); p.h=snap(a.h0+y-a.y0); }
-    dentro(p); desenha(); });
-  const soltar=()=>{ if(!arrasto) return; arrasto=null; guardar(); };
-  cv.addEventListener("pointerup",soltar); cv.addEventListener("pointercancel",soltar);
-  cv.addEventListener("click",()=>{ if(edit) return; const z=h("div",{class:"cq-zoom",onclick:()=>z.remove()},h("img",{src:cv.toDataURL("image/png"),alt:"Desenho ampliado"}),h("div",{class:"small"},"Toque para fechar. Gire o celular para ver maior.")); document.body.append(z); });
-
-  const box=h("div",{class:"cq-area"},cv);
-  const wrap=h("div",{class:"cq-wrap"});
-  const btnEdit=h("button",{type:"button",class:"primary"},"Editar desenho");
-  const btnLimpar=h("button",{type:"button",class:"danger",onclick:()=>{ conf.hidden=false; }},"Limpar peças");
-  const conf=h("div",{class:"inline-confirm",hidden:true},"Tirar todas as peças do desenho?",
-    h("button",{type:"button",class:"danger",onclick:()=>{ lista().length=0; sel=null; conf.hidden=true; acoes(); desenha(); guardar(); }},"Tirar"),
-    h("button",{type:"button",onclick:()=>{conf.hidden=true;}},"Cancelar"));
-  const topo=h("div",{class:"cq-topo"},h("div",{class:"row"},btnEdit,h("span",{class:"cq-soedit"},btnLimpar)),barraSel,dicaSel,conf);
-  const ajustar=()=>{ if(!edit){ cv.style.width=""; return; } cv.style.width=""; const t=cv.getBoundingClientRect().top; cv.style.width=Math.floor(Math.min(innerWidth-16,(innerHeight-t-8)*CQ_W/CQ_H))+"px"; };
-  addEventListener("resize",()=>setTimeout(ajustar,60));
-  const entrar=()=>{ edit=true; sel=null; wrap.classList.add("cq-full"); document.body.classList.add("noscroll"); btnEdit.textContent="Concluir desenho"; acoes(); desenha(); ajustar(); if(wrap.requestFullscreen) wrap.requestFullscreen().then(()=>setTimeout(ajustar,80)).catch(()=>{}); };
-  const sair=()=>{ edit=false; sel=null; fecharMenu(); conf.hidden=true; wrap.classList.remove("cq-full"); document.body.classList.remove("noscroll"); cv.style.width=""; btnEdit.textContent="Editar desenho"; desenha(); if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); };
-  btnEdit.addEventListener("click",()=>edit?sair():entrar());
-  document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement&&edit) sair(); });
-  wrap.append(topo,box);
-
-  const sec=h("div",{class:"cq-box"},
-    h("div",{class:"small muted"},opts.nota||"A vista frontal sai da tipologia e das medidas. Nas vistas superior e lateral a parede já vem desenhada: coloque a esquadria (amarela) e o que já existe no vão ou atrapalha (preta)."),
-    wrap);
+  fg.addEventListener("pointermove",e=>{ if(!atual) return; atual.pts.push(pt(e)); desenhaTracos(); });
+  const fim=()=>{ if(!atual) return; atual=null; guardar(); };
+  fg.addEventListener("pointerup",fim); fg.addEventListener("pointercancel",fim);
+  let caixaTxt=null;
+  function abrirTexto([x,y]){
+    if(caixaTxt) caixaTxt.remove();
+    const inp=h("input",{type:"text",inputmode:"text",placeholder:"Ex.: 1025",maxlength:"30","aria-label":"Texto da cota"});
+    const ok=()=>{ const v=inp.value.trim(); if(v){ st.push({tool:"text",x,y,t:v}); desenhaTracos(); guardar(); } caixaTxt.remove(); caixaTxt=null; };
+    caixaTxt=h("div",{class:"cq-txt",style:`left:${Math.min(70,Math.max(0,x/W0*100-15))}%;top:${Math.min(80,y/H0*100)}%`},inp,
+      h("button",{type:"button",class:"primary",onclick:ok},"OK"),h("button",{type:"button",onclick:()=>{caixaTxt.remove();caixaTxt=null;}},"×"));
+    inp.addEventListener("keydown",ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); ok(); } });
+    box.append(caixaTxt); setTimeout(()=>inp.focus(),30);
+  }
+  const ferr=[["pen","Caneta"],["eraser","Borracha"],["text","Texto / cota"]].map(([k,l])=>{
+    const b=h("button",{type:"button","aria-pressed":String(tool===k)},l);
+    b.addEventListener("click",()=>{ tool=k; ferr.forEach(x=>x.setAttribute("aria-pressed",String(x===b))); fg.style.cursor=k==="text"?"text":"crosshair"; });
+    return b; });
+  const limparConf=h("div",{class:"inline-confirm",hidden:true},"Apagar todo o croqui?",
+    h("button",{type:"button",class:"danger",onclick:()=>{ st.length=0; it.croqui=null; mexeu(); limparConf.hidden=true; desenhaTracos(); }},"Apagar"),
+    h("button",{type:"button",onclick:()=>{limparConf.hidden=true;}},"Cancelar"));
   const inp=h("input",{type:"file",accept:"image/*",capture:"environment",id:"cam-croqui",style:"position:absolute;opacity:0;width:1px;height:1px"});
-  inp.addEventListener("change",async()=>{ const f=inp.files&&inp.files[0]; if(!f) return; try{ const p=await processarFoto(f,"Croqui"); const ant=it.croqui&&it.croqui.drive; it.croqui={tipo:"foto",...p}; if(ant) it.croqui.substitui=ant; mexeu(); const sy=scrollY; render(); scrollTo(0,sy); toast("Foto do croqui salva"); }catch(e){ toast("Não consegui abrir essa imagem. Tente outra vez."); } });
-  if(it.croqui){
-    sec.append(h("figure",{class:"cq-foto"},h("img",{src:it.croqui.data,alt:"Croqui anexado"}),h("figcaption",{class:"small muted"},it.croqui.tipo==="foto"?"Croqui em papel (vai junto com as fotos)":"Croqui à mão feito na versão anterior do app")),
-      h("div",{class:"row"},h("button",{type:"button",class:"ghost small",onclick:()=>{ if(it.croqui&&it.croqui.drive) (OS.midiaRemover=OS.midiaRemover||[]).push(it.croqui.drive); it.croqui=null; mexeu(); const sy=scrollY; render(); scrollTo(0,sy); }},"Remover este croqui")));
-  } else sec.append(h("div",{class:"row"},h("label",{class:"btn ghost small",for:"cam-croqui",style:"position:relative"},"Detalhe difícil de explicar? Anexe a foto de um croqui em papel",inp)));
-  desenha(); sec.atualizar=()=>{ if(!edit) desenha(); };
+  inp.addEventListener("change",async()=>{ const f=inp.files&&inp.files[0]; if(!f) return; try{ const p=await processarFoto(f,"Croqui"); const ant=it.croqui&&it.croqui.drive; it.croqui={tipo:"foto",...p}; if(ant) it.croqui.substitui=ant; mexeu(); render(); toast("Foto do croqui salva"); }catch(e){ toast("Não consegui abrir essa imagem. Tente outra vez."); } });
+  const sec=h("section",{class:"sec",id:"sec-croqui"},h("h3",{},opts.titulo||"Croqui da janela vendida"),
+    h("div",{class:"small muted"},opts.nota||"Opcional. Desenhe com o dedo: medidas de cada folha, lado da fechadura, fixos, bandeiras. Use \"Texto / cota\" e toque onde quer escrever."));
+  if(it.croqui&&it.croqui.tipo==="foto"){
+    sec.append(h("img",{src:it.croqui.data,alt:"Foto do croqui",style:"border-radius:8px;border:1px solid var(--line)"}),
+      h("div",{class:"row"},h("button",{type:"button",onclick:()=>{ if(it.croqui&&it.croqui.drive) (OS.midiaRemover=OS.midiaRemover||[]).push(it.croqui.drive); it.croqui=null; mexeu(); render(); }},"Trocar a foto por desenho no app")));
+  } else {
+    const wrap=h("div",{class:"cq-wrap"});
+    const dica=h("div",{class:"cq-dica small"},"Dica: gire o celular para ter mais espaço.");
+    const btnFull=h("button",{type:"button",class:"cq-fullbtn"},"Tela cheia");
+    const ajustar=()=>{ if(!wrap.classList.contains("cq-full")){ box.style.width=""; return; } box.style.width=""; const top=box.getBoundingClientRect().top; box.style.width=Math.floor(Math.min(innerWidth-16,(innerHeight-top-8)*1.5))+"px"; };
+    addEventListener("resize",()=>setTimeout(ajustar,60));
+    const sair=()=>{ wrap.classList.remove("cq-full"); box.style.width=""; document.body.classList.remove("noscroll"); btnFull.textContent="Tela cheia"; if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); };
+    btnFull.addEventListener("click",()=>{
+      if(wrap.classList.contains("cq-full")) return sair();
+      wrap.classList.add("cq-full"); document.body.classList.add("noscroll"); btnFull.textContent="Concluir desenho";
+      ajustar(); if(wrap.requestFullscreen) wrap.requestFullscreen().then(()=>setTimeout(ajustar,80)).catch(()=>{});
+    });
+    document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement&&wrap.classList.contains("cq-full")) sair(); });
+    wrap.append(h("div",{class:"seg cq-tools"},ferr,
+      h("button",{type:"button",onclick:()=>{ st.pop(); desenhaTracos(); guardar(); }},"Desfazer"),
+      h("button",{type:"button",class:"danger",onclick:()=>{limparConf.hidden=false;}},"Limpar"),btnFull),limparConf,dica,box);
+    sec.append(wrap,
+      h("div",{class:"row"},h("label",{class:"btn",for:"cam-croqui",style:"position:relative"},"Ou fotografar um croqui em papel",inp)));
+  }
+  desenhaBase(); desenhaTracos();
+  sec.atualizarBase=()=>{ desenhaBase(); if(st.length) guardar(); };
   return sec;
 }
 
@@ -1520,7 +1453,6 @@ const REMED=[
  {id:"rvao",titulo:"Vão e instalação",campos:["posicao","ponto","materialVao","contramarco","refilar","tipoContramarco"].map(F)},
  {id:"race",titulo:"Marco e fornecimento",campos:["marco","forn"].map(F)},
  {id:"rrem",titulo:"Remoção e empecilhos",campos:["remocao","remTipo","remParcial","remResp","afastPeca","requadro","matRemovido","rodape","rodapeResp","empecilho","empecilhoQual"].map(F)},
- {id:"rdes",titulo:"Desenho",campos:["cqPecas","cqNota"].map(F)},
  {id:"robs",titulo:"Observações do remedidor",campos:[{k:"obsRemed",l:"Observações técnicas",t:"area",opt:true,ph:"O que o projeto precisa saber"}]},
 ];
 const ASCEGAS=["largura","altura"];
@@ -1599,9 +1531,10 @@ function tabelaComparacao(o){
     const tb=h("tbody",{}); rows.forEach(r=>{ const av=(o.avisos||[]).find(a=>a.id===it.id+":"+r.k);
       tb.append(h("tr",{class:r.ok?"":"bad"},h("th",{scope:"row"},r.l),h("td",{},r.v),h("td",{},r.r,r.nota?h("div",{class:"small"},r.nota):null,av&&av.estado==="confirmado"?h("div",{class:"small"},`Confirmado: "${av.comentario}"`):null))); });
     sec.append(h("div",{class:"tbl"},h("table",{class:"cmp"},h("thead",{},h("tr",{},h("th",{},"Campo"),h("th",{},"Vendedor"),h("th",{},"Remedidor"))),tb)));
-    sec.append(h("div",{class:"cq-par"},
-      h("figure",{},h("img",{src:croquiURL(it.campos),alt:"Desenho do vendedor"}),h("figcaption",{},"Desenho do vendedor")),
-      h("figure",{},it.remed?h("img",{src:croquiURL({...it.campos,...it.remed.campos}),alt:"Desenho do remedidor"}):h("div",{class:"muted small"},"Sem remedição"),h("figcaption",{},"Desenho do remedidor"))));
+    const cv=it.croqui, cr=it.remed&&it.remed.croqui;
+    if(cv||cr) sec.append(h("div",{class:"cq-par"},
+      h("figure",{},cv?h("img",{src:cv.data,alt:"Croqui do vendedor"}):h("div",{class:"muted small"},"Sem croqui"),h("figcaption",{},"Croqui do vendedor")),
+      h("figure",{},cr?h("img",{src:cr.data,alt:"Croqui do remedidor"}):h("div",{class:"muted small"},"Sem croqui"),h("figcaption",{},"Croqui do remedidor"))));
     if(it.remed&&it.remed.campos.obsRemed) sec.append(h("div",{class:"small"},h("b",{},"Obs. do remedidor: "),it.remed.campos.obsRemed));
   });
   return sec;
@@ -1647,9 +1580,8 @@ function iniciarRemed(it){
     return r; }
   const c={}; for(const sec of REMED) for(const f of sec.campos) if(!ASCEGAS.includes(f.k)&&it.campos[f.k]!=null) c[f.k]=clone(it.campos[f.k]);
   c.respMed=S.user.nome; if(it.campos.pedPersiana) c.pedPersiana=it.campos.pedPersiana;
-  const trav=Object.keys(c).filter(k=>k!=="respMed"&&k!=="cqPecas"&&k!=="cqNota"&&k!=="cor"&&k!=="concha"&&c[k]!==""&&!(Array.isArray(c[k])&&!c[k].length));
-  if(c.cqPecas) c.cqPecas=c.cqPecas.map(p=>({...p}));
-  it.remed={campos:c,travados:trav,conferidos:[],fotos:{},extras:[],croqui:null};
+  const trav=Object.keys(c).filter(k=>k!=="respMed"&&k!=="cor"&&k!=="concha"&&c[k]!==""&&!(Array.isArray(c[k])&&!c[k].length));
+  it.remed={campos:c,travados:trav,conferidos:[],fotos:{},extras:[],croqui:it.croqui&&it.croqui.tipo==="desenho"?{...it.croqui,strokes:(it.croqui.strokes||[]).slice()}:null};
   return it.remed;
 }
 function validarRemed(r){
@@ -1690,9 +1622,9 @@ function telaRItem(main){
     v.calco?h("div",{},h("b",{},"Calço: "),v.calco==="Sim"?`sim, afastar ${v.afastar||"?"} mm`:"não"):null,
     h("div",{},h("b",{},"Obs. cliente: "),v.obsCliente),h("div",{},h("b",{},"Obs. Atenua: "),v.obsAtenua),
     it.croqui&&it.croqui.tipo==="foto"?h("figure",{style:"margin:0"},h("img",{src:it.croqui.data,alt:"Foto do croqui do vendedor",style:"border-radius:8px"}),h("figcaption",{class:"small muted"},"Croqui do vendedor (foto)")):null));
-  const cq=secCroqui(()=>({...it.campos,...r.campos}),r,{dono:()=>r.campos,nota:"Começa com o desenho do vendedor. Ajuste as peças como está na obra: este é o desenho que vale para o projeto."});
-  renderSchema(REMED,r.campos,main,{trav:r.travados||null,conf:r.conferidos||(r.conferidos=[]),origem:"da OS",onChange:()=>cq.atualizar()});
-  $("#sec-rdes",main).append(cq);
+  const cq=secCroqui(r,{titulo:"Croqui do remedidor",nota:it.croqui&&it.croqui.tipo==="desenho"?"Começa com o croqui do vendedor. Corrija por cima: este é o croqui que vale para o projeto.":"Desenhe o croqui. Este é o croqui que vale para o projeto."});
+  renderSchema(REMED,r.campos,main,{trav:r.travados||null,conf:r.conferidos||(r.conferidos=[]),origem:"da OS",onChange:f=>{ if(["tipologia","largura","altura"].includes(f.k)) cq.atualizarBase(); }});
+  main.insertBefore(cq,$("#sec-rmed",main));
   const fotos=h("section",{class:"sec",id:"sec-fotos"},h("h3",{},"Fotos com trena"));
   const g=h("div",{class:"shots"});
   for(const f of FOTOS) g.append(fotoSlot(r,f.k,f.l,p=>{ r.fotos[f.k]=p; },!f.obr));
@@ -1773,6 +1705,7 @@ function exemploRemedicao(){
     if(i===1){ r.campos.vidro="10 mm laminado incolor"; r.travados=(r.travados||[]).filter(k=>k!=="vidro"); }
     r.conferidos=[...(r.travados||[])];
     r.fotos={frente:fotoExemplo("Vão inteiro, de frente"),largura:fotoExemplo("Trena na largura","h"),altura:fotoExemplo("Trena na altura","v"),piso:fotoExemplo("Piso / soleira do vão","p")};
+    if(r.croqui&&r.croqui.strokes){ r.croqui.strokes.push({tool:"text",x:450,y:330,t:"conferido na obra"}); const sc=secCroqui(r); sc.atualizarBase(); }
   });
   salvar(); render(); toast("Exemplo: item 2 com 8 cm a mais na largura e vidro diferente");
 }
@@ -1894,7 +1827,7 @@ function telaConferencia(main){
     const d=it.campos;
     const c=h("section",{class:"card"},h("h2",{},`Item ${i+1} · ${d.ambiente}`),h("div",{class:"small muted"},`${tipoTxt(d)} · ${d.largura} × ${d.altura} mm${d.acrescimo==="Sim"?` (+${d.folgaL} / +${d.folgaA})`:""}`));
     c.append(...blocoResumo(itemSchema(o),d,["obsCliente","obsAtenua"]));
-    const imgs=[[{data:croquiURL(d)},"Desenho"],...(it.croqui?[[it.croqui,it.croqui.tipo==="foto"?"Croqui em papel":"Croqui à mão (antigo)"]]:[]),...FOTOS.filter(f=>it.fotos[f.k]).map(f=>[it.fotos[f.k],f.l]),...it.extras.map((x,j)=>[x,`Extra ${j+1}`])];
+    const imgs=[...(it.croqui?[[it.croqui,"Croqui"]]:[]),...FOTOS.filter(f=>it.fotos[f.k]).map(f=>[it.fotos[f.k],f.l]),...it.extras.map((x,j)=>[x,`Extra ${j+1}`])];
     c.append(h("div",{class:"thumbs"},imgs.map(([x,l])=>h("figure",{},h("img",{src:x.data,alt:l}),h("figcaption",{},l)))));
     c.append(...blocoResumo([ITEM.find(s=>s.id==="obs")],d));
     c.append(h("button",{type:"button",class:"ghost",onclick:()=>{S.editItem=it.id;S.view="item";render();scrollTo(0,0);}},"Corrigir este item"));
@@ -2016,7 +1949,7 @@ function montarPDF(em){
       const x=M+(i%2)*(cw+gap), yy=y+Math.floor(i/2)*(chh+gap);
       doc.setDrawColor(150); doc.rect(x,yy,cw,chh); doc.setDrawColor(40);
       const capH=9;
-      if(f.foto) imagemEm(f.foto.data,/^data:image\/png/.test(f.foto.data)?"PNG":"JPEG",x+1,yy+1,cw-2,chh-capH-2,f.foto.w,f.foto.h);
+      if(f.foto) imagemEm(f.foto.data,"JPEG",x+1,yy+1,cw-2,chh-capH-2,f.foto.w,f.foto.h);
       doc.setFont("helvetica","bold"); doc.text(txt(f.l),x+2,yy+chh-5.3);
       doc.setFont("helvetica","normal"); doc.setFontSize(7);
       doc.text(txt(f.foto?`${fmtDT(f.foto.ts)} · ${f.foto.gps?gpsTxt(f.foto.gps):"sem localização"} · ${f.foto.por}`:"Não tirada (opcional)"),x+2,yy+chh-1.8);
@@ -2067,15 +2000,28 @@ function montarPDF(em){
     doc.rect(M,y,W,boxH);
     doc.setFont("helvetica","bold"); doc.text("Ambiente:",M+3,y+5.5); doc.setFont("helvetica","normal"); doc.text(txt(d.ambiente),M+18,y+5.5);
     doc.setFont("helvetica","bold"); doc.text("Tipologia:",M+3,y+10); doc.setFont("helvetica","normal"); doc.text(txt(tipoTxt(d)),M+18.5,y+10);
-    { const t=`Desenho do ${it.final&&OS.remedicao?"remedidor":"vendedor"}`; doc.setFontSize(7); doc.setTextColor(110); doc.text(t,M+W-3,y+5.5,{align:"right"}); doc.setTextColor(20); doc.setFontSize(8); }
-    imagemEm(croquiURL(d),"PNG",M+2,y+13,W-4,boxH-15,CQ_W,CQ_H);
+    const L=+d.largura, A=+d.altura, ar=Math.max(.25,Math.min(4,L/A));
+    const cvW=ar>=1?1000:Math.round(1000*ar), cvH=ar>=1?Math.round(1000/ar):1000;
+    const cv=document.createElement("canvas"); cv.width=cvW; cv.height=cvH; drawTipo(cv,d.tipologia,{bg:"#ffffff"});
+    const cq=X.croqui;
+    const dx=M+20, dy=y+16, dw=(cq?W/2:W)-40, dh=boxH-34;
+    if(cq){ const cx=M+W/2; doc.setDrawColor(170); doc.line(cx,y+14,cx,y+boxH-2); doc.setDrawColor(40);
+      doc.setFont("helvetica","bold"); doc.text(it.final&&OS.remedicao?"Croqui do remedidor":"Croqui",cx+4,y+18); doc.setFont("helvetica","normal");
+      doc.setFontSize(7); doc.text(txt(`${cq.por} · ${fmtDT(cq.ts)}`),cx+4,y+22); doc.setFontSize(8);
+      imagemEm(cq.data,cq.tipo==="foto"?"JPEG":"PNG",cx+3,y+25,W/2-6,boxH-30,cq.w,cq.h); }
+    const s=Math.min(dw/cvW,dh/cvH), iw=cvW*s, ih=cvH*s, ix=dx+(dw-iw)/2, iy=dy+(dh-ih)/2;
+    doc.addImage(cv.toDataURL("image/png"),"PNG",ix,iy,iw,ih);
+    doc.setLineWidth(.2); doc.line(ix,iy+ih+4,ix+iw,iy+ih+4); doc.line(ix,iy+ih+2.5,ix,iy+ih+5.5); doc.line(ix+iw,iy+ih+2.5,ix+iw,iy+ih+5.5);
+    doc.text(txt(`L = ${L} mm${d.acrescimo==="Sim"?` (+${d.folgaL})`:""}`),ix+iw/2,iy+ih+8.5,{align:"center"});
+    doc.line(ix+iw+4,iy,ix+iw+4,iy+ih); doc.line(ix+iw+2.5,iy,ix+iw+5.5,iy); doc.line(ix+iw+2.5,iy+ih,ix+iw+5.5,iy+ih);
+    { const ta=txt(`A = ${A} mm${d.acrescimo==="Sim"?` (+${d.folgaA})`:""}`); doc.text(ta,ix+iw+9,iy+ih/2+doc.getTextWidth(ta)/2,{angle:90}); }
+    doc.setFont("helvetica","bold"); doc.text(txt(`LADO ${String(d.vista||"").toUpperCase()}`),M+(cq?W/4:W/2),y+boxH-3,{align:"center"}); doc.setFont("helvetica","normal");
     y+=boxH;
     // página 3: fotos
     pagina({item:i,titulo:"Fotos",pagina:3});
     blocoQR(it);
     gradeFotos(FOTOS.map(f=>({l:f.l,foto:X.fotos[f.k]})));
-    { const ex=[...(X.croqui?[{l:X.croqui.tipo==="foto"?"Croqui em papel":"Croqui à mão (antigo)",foto:X.croqui}]:[]),...X.extras.map((f,j)=>({l:`Foto extra ${j+1}`,foto:f}))];
-      for(let k=0;k<ex.length;k+=4){ pagina({item:i,titulo:"Fotos (extras)",pagina:3}); gradeFotos(ex.slice(k,k+4)); } }
+    if(X.extras.length){ pagina({item:i,titulo:"Fotos (extras)",pagina:3}); gradeFotos(X.extras.map((f,j)=>({l:`Foto extra ${j+1}`,foto:f}))); }
     // página 4: observações e rastreabilidade
     pagina({item:i,titulo:"Observações",pagina:4});
     secao("Observações");
@@ -2145,7 +2091,8 @@ function preencherExemplo(){
   Object.assign(it2.campos,resto,{ambiente:"Sala"});
   if(ehRosa(OS)) for(const it of OS.itens) for(const k of SO_REMED) delete it.campos[k]; // OS rosa: o remedidor preenche
   for(const it of OS.itens){ it.fotos={frente:fotoExemplo("Vão inteiro, de frente"),largura:fotoExemplo("Trena na largura","h"),altura:fotoExemplo("Trena na altura","v"),piso:fotoExemplo("Piso / soleira do vão","p")}; }
-  Object.assign(it1.campos,{cqPecas:[{t:"exist",x:200,y:670,w:260,h:24},{t:"nova",x:170,y:740,w:320,h:36},{t:"exist",x:910,y:250,w:24,h:330},{t:"nova",x:970,y:220,w:36,h:390}],cqNota:"Motor do lado direito"});
+  it1.croqui={tipo:"desenho",exemploStrokes:true,strokes:[{tool:"pen",pts:[[210,100],[690,100],[690,500],[210,500],[210,100]]},{tool:"pen",pts:[[450,100],[450,500]]},{tool:"pen",pts:[[300,300],[400,300]]},{tool:"pen",pts:[[600,300],[500,300]]},{tool:"text",x:330,y:70,t:"1025"},{tool:"text",x:570,y:70,t:"1025"},{tool:"text",x:450,y:30,t:"caixa da persiana em cima"},{tool:"text",x:450,y:575,t:"motor lado direito"},{tool:"pen",pts:[[700,480],[760,520],[740,470]]}]};
+  { const sc=secCroqui(it1); sc.atualizarBase(); }
   S.view="resumo"; salvar(); render(); scrollTo(0,0); toast("Exemplo montado a partir de um pedido com 2 peças");
 }
 
