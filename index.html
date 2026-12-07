@@ -190,6 +190,14 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     const [menor, maior] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
     return menor.every(t => maior.includes(t));
   }
+  // linha conjugada: "Classic/Excellence" (também aceita "+", "&" ou " e " como separador)
+  const partesLinha = s => norm(s).split(/\s*(?:\/|\+|&|\bE\b)\s*/).map(compacto).filter(Boolean);
+  const fmtLinha = s => titulo(s).replace(/\s*(?:\/|\+|&|\be\b)\s*/gi, "/").replace(/\/(.)/g, (m, c) => "/" + c.toUpperCase());
+  function mesmaLinha(a, b) {
+    const pa = partesLinha(a), pb = partesLinha(b);
+    if (pa.length <= 1 && pb.length <= 1) return compacto(a) === compacto(b) || tokensContidos(a, b);
+    return pa.length === pb.length && pa.slice().sort().join("/") === pb.slice().sort().join("/");
+  }
   const brParaISO = d => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(d || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
   const isoParaBR = d => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || ""); };
   const fmtCEP = c => { const d = digitos(c); return d.length === 8 ? d.slice(0, 5) + "-" + d.slice(5) : d; };
@@ -375,7 +383,7 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
       tipologia: it.tipologia || "Outra", tipoOutra: it.tipologia ? "" : titulo(it.modelo || it.descricao),
       largura: it.largura ? String(it.largura) : "", altura: it.altura ? String(it.altura) : "",
       acrescimo: it.acrescL || it.acrescA ? "Sim" : (it.medidas ? "Não" : ""), folgaL: it.acrescL ? String(it.acrescL) : "", folgaA: it.acrescA ? String(it.acrescA) : "",
-      calco: simNao(it.calco), linha: titulo(it.linha), vidro: titulo(it.vidro), cor: titulo(it.cor),
+      calco: simNao(it.calco), linha: fmtLinha(it.linha), vidro: titulo(it.vidro), cor: titulo(it.cor),
       posFolhas: titulo(it.posFolhas), concha: titulo(it.concha), persiana: it.persiana, pedPersiana: it.persiana, acion: it.acionamento, fixacao: it.fixacao,
       refilar: simNao(it.refilamento),
     }, origem: { itemPedido: it.n, unidade: k + 1, de: it.qtde } });
@@ -474,7 +482,7 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     const eqTxt = (a, b) => compacto(a) === compacto(b) || tokensContidos(a, b);
     const tipoOS = d.tipologia === "Outra" ? d.tipoOutra : d.tipologia;
     cmp(g, "Tipologia", it.tipologia || it.modelo, tipoOS, (a, b) => it.tipologia ? norm(a) === norm(b) : eqTxt(a, b), it.modelo);
-    cmp(g, "Linha", it.linha, d.linha, eqTxt);
+    cmp(g, "Linha", it.linha, d.linha, mesmaLinha, partesLinha(it.linha).length > 1 || partesLinha(d.linha).length > 1 ? "Linha conjugada: as duas linhas precisam bater" : "");
     cmp(g, "Vidro", it.vidro, d.vidro, eqTxt);
     cmp(g, "Cor", it.cor, d.cor, (a, b) => it.ral ? ralDe(b) === it.ral : eqTxt(a, b), it.ral ? "Compara o código RAL" : "");
     cmp(g, "Instalação", it.fixacao, d.fixacao, (a, b) => norm(a) === norm(b));
@@ -505,11 +513,11 @@ button.link{background:none;border:0;padding:0;min-height:28px;color:var(--accen
     if (it.tipologia && norm(it.tipologia) === norm(d.tipologia)) s += 2;
     if (it.fixacao && it.fixacao === d.fixacao) s += 1;
     if (it.persiana === d.persiana) s += 1;
-    if (it.linha && compacto(it.linha) === compacto(d.linha)) s += 1;
+    if (it.linha && mesmaLinha(it.linha, d.linha)) s += 1;
     return s;
   }
 
-  const api = { lerTextoPDF, parsePedido, lerPedido: parsePedido, preencherOS, conferir, _util: { norm, compacto, tipologiaDe, ralDe, mesmoEndereco } };
+  const api = { lerTextoPDF, parsePedido, lerPedido: parsePedido, preencherOS, conferir, _util: { norm, compacto, partesLinha, fmtLinha, mesmaLinha, tipologiaDe, ralDe, mesmoEndereco } };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.ConferenciaPedido = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -592,7 +600,7 @@ const ITEM = [
   {k:"afastar",l:"Afastar",t:"num",u:"mm",min:1,max:500,w:1,se:sim("calco")},
  ]},
  {id:"pro",titulo:"Produto",pg:1,campos:[
-  {k:"linha",l:"Linha",t:"text",list:["Excellence"],w:1},
+  {k:"linha",l:"Linha",t:"text",conj:true,list:["Excellence","Classic","Slim","Europeia"],w:1},
   {k:"vidro",l:"Vidro",t:"text",ph:"Ex.: 8 mm laminado incolor",w:1},
   {k:"corTipo",l:"Acabamento da esquadria",t:"radio",op:["Pintura eletrostática","Anodização"],pdf:false},
   {k:"corRal",l:"RAL",t:"text",ph:"Ex.: 9005",w:1,pdf:false,se:d=>d.corTipo==="Pintura eletrostática"},
@@ -872,7 +880,19 @@ function fieldEl(f,d,changed){
   wrap.append(lab);
   const err=h("div",{class:"err","aria-live":"polite"});
   const set=v=>{ d[f.k]=v; changed(); if(wrap.classList.contains("invalid")){ wrap.classList.remove("invalid"); err.textContent=""; } };
-  if(["text","email","tel","cep","date","num"].includes(f.t)){
+  if(f.conj){ // linha conjugada: duas linhas no mesmo item, gravadas como "Classic/Excellence"
+    const pt=String(d[f.k]||"").split("/").map(x=>x.trim());
+    const i1=h("input",{id,type:"text",value:pt[0]||"",autocomplete:"off",list:"dl-"+f.k});
+    const i2=h("input",{id:id+"-2",type:"text",value:pt.slice(1).join("/"),autocomplete:"off",list:"dl-"+f.k,placeholder:"2ª linha","aria-label":"Segunda linha (conjugada)"});
+    const junta=()=>set([i1.value,i2.value].map(x=>x.trim()).filter(Boolean).join("/").replace(/\s*\/+\s*/g,"/").replace(/^\/|\/$/g,""));
+    i1.addEventListener("input",junta); i2.addEventListener("input",junta);
+    const caixa=h("div",{class:"unit",style:"margin-top:6px",hidden:!pt[1]},h("span",{},"/"),i2);
+    const add=h("button",{type:"button",class:"link",hidden:!!pt[1]},"+ Linha conjugada");
+    const tira=h("button",{type:"button",class:"link",hidden:!pt[1]},"Tirar 2ª linha");
+    add.addEventListener("click",()=>{ caixa.hidden=false; add.hidden=true; tira.hidden=false; i2.focus(); });
+    tira.addEventListener("click",()=>{ i2.value=""; caixa.hidden=true; add.hidden=false; tira.hidden=true; junta(); i1.focus(); });
+    wrap.append(i1,caixa,add,tira,h("datalist",{id:"dl-"+f.k},f.list.map(o=>h("option",{value:o}))));
+  } else if(["text","email","tel","cep","date","num"].includes(f.t)){
     const type={email:"email",tel:"tel",date:"date",num:"text"}[f.t]||"text";
     const inp=h("input",{id,type,value:d[f.k]||"",placeholder:f.ph||null,autocomplete:f.ac||"off",
       inputmode:f.t==="num"||f.t==="cep"||f.im?"numeric":f.t==="tel"?"tel":f.t==="email"?"email":null,
@@ -1526,7 +1546,8 @@ function aplicarPedidoVenda(p,arquivo){
   // prazo fora do padrão "X a Y dias úteis após ...": usa o maior número de dias citado (ex.: "45 DIAS ÚTEIS PARA O BRANCO, 70 ÚTEIS PARA O CINZA")
   if(!r.pedido.prazo&&p.prazo&&p.prazo.texto){ const ns=[...String(p.prazo.texto).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().matchAll(/(\d{1,3})\s*(?:DIAS|UTEIS)/g)].map(m=>+m[1]).filter(n=>n>0&&n<=365); if(ns.length) r.pedido.prazo=String(Math.max(...ns)); }
   // tipo de OS padrão: sobreposta Excellence/Slim em todos os itens = verde; o resto = rosa (o vendedor pode alterar)
-  if(!r.pedido.tipoOS&&r.itens.length){ const verde=r.itens.every(x=>x.campos.fixacao==="Sobreposta"&&/EXCELL?ENCE|SLIM/i.test(String(x.campos.linha||""))); r.pedido.tipoOS=verde?"Sem Remedição (O.S Verde)":"Remedição (O.S Rosa)"; }
+  // linha conjugada (ex.: Classic/Excellence) só conta como verde se as duas linhas forem Excellence ou Slim
+  if(!r.pedido.tipoOS&&r.itens.length){ const verde=r.itens.every(x=>{ const pl=String(x.campos.linha||"").split(/\s*(?:\/|\+|&|\be\b)\s*/i).filter(Boolean); return x.campos.fixacao==="Sobreposta"&&pl.length&&pl.every(l=>/EXCELL?ENCE|SLIM/i.test(l)); }); r.pedido.tipoOS=verde?"Sem Remedição (O.S Verde)":"Remedição (O.S Rosa)"; }
   OS.pedido={}; OS.travados=[];
   for(const [k,v] of Object.entries(r.pedido)) if(v!==""&&v!=null){ OS.pedido[k]=v; OS.travados.push(k); }
   OS.itens=r.itens.map(x=>{ const it=novoItem(); it.origem=x.origem; it.travados=[];
