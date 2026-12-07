@@ -606,6 +606,8 @@ const PEDIDO = [
  ]},
 ];
 
+// içamento: a obra marca "Içamento" no acesso ao andar e cada peça diz se precisa ser içada
+function icamentoObra(){ return !!(OS&&OS.pedido&&(OS.pedido.acesso||[]).includes("Içamento")); }
 const TOL_MM = 40; // tolerância de medidas (vendedor x remedidor e OS x pedido)
 const FECHOS = ["Concha cega","Concha com trava e mola","Concha com trava sem mola","Concha leve toque","Cremona","Outro"];
 const ITEM = [
@@ -651,6 +653,7 @@ const ITEM = [
  {id:"ins",titulo:"Instalação",pg:1,campos:[
   {k:"fixacao",l:"Fixação",t:"radio",op:["Embutida","Sobreposta"],w:1},
   {k:"posicao",l:"Posição no vão",t:"radio",op:["Interno","Externo","Centro de vão"],w:1},
+  {k:"icar",l:"Esta peça precisa ser içada",t:"yn",w:1,se:icamentoObra,so:icamentoObra},
   {k:"portaGiro",l:"Porta de giro",t:"yn",w:1,se:temGiro,so:temGiro},
   {k:"tipoGiro",l:"Tipo",t:"radio",op:["Trava retrátil","Janelão"],w:1,se:d=>temGiro(d)&&d.portaGiro==="Sim",so:temGiro},
   {k:"sentido",l:"Sentido de abertura (vista interna)",t:"radio",op:["Para dentro","Para fora"],se:d=>temGiro(d)&&d.portaGiro==="Sim",so:temGiro},
@@ -1966,9 +1969,11 @@ function montarPDF(em){
     let tw=0; doc.setFont("helvetica","normal"); TIPOS_OS.forEach(t=>tw+=doc.getTextWidth(t)+CB+5); let x=M+(W-tw)/2;
     TIPOS_OS.forEach(t=>{ caixa(x,y+5.4,P.tipoOS===t); const [r,g,b]=COR_OS[t]; const m=t.match(/\((.*)\)/); const pre=t.slice(0,m.index); doc.text(pre,x+CB,y+5.4); const xx=x+CB+doc.getTextWidth(pre); doc.setFillColor(r,g,b); doc.rect(xx,y+1.9,doc.getTextWidth(m[0]),4.4,"F"); doc.text(m[0],xx,y+5.4); x+=CB+doc.getTextWidth(t)+5; });
     y+=8;
-    if(ctx && ctx.item!=null){
-      const it=OS.itens[ctx.item]; doc.setFillColor(13,143,161); doc.rect(M,y+2,W,8.5,"F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(11.5);
-      const cc=(it.final||it).campos, esq=txt(`ITEM ${ctx.item+1} DE ${N}   |   ${cc.ambiente}   |   ${tipoTxt(cc)}`), dir=txt(`${ctx.titulo}  ·  pág. ${ctx.pagina} de 4 do item`);
+    if(ctx && ctx.titulo){
+      doc.setFillColor(13,143,161); doc.rect(M,y+2,W,8.5,"F"); doc.setTextColor(255); doc.setFont("helvetica","bold"); doc.setFontSize(11.5);
+      let esq, dir;
+      if(ctx.item!=null){ const it=OS.itens[ctx.item], cc=(it.final||it).campos; esq=txt(`ITEM ${ctx.item+1} DE ${N}   |   ${cc.ambiente}   |   ${tipoTxt(cc)}`); dir=txt(`${ctx.titulo}  ·  pág. ${ctx.pagina} de 3 do item`); }
+      else { esq=txt(ctx.titulo.toUpperCase()); dir=txt(N===1?"1 item":`${N} itens`); }
       doc.setFont("helvetica","normal"); doc.setFontSize(FS); const wd=doc.getTextWidth(dir); doc.text(dir,M+W-2.5,y+7.8,{align:"right"});
       doc.setFont("helvetica","bold"); let fb=11.5; doc.setFontSize(fb); while(fb>8 && doc.getTextWidth(esq)>W-wd-9){ fb-=.25; doc.setFontSize(fb); } doc.text(esq,M+2.5,y+7.8);
       doc.setTextColor(20); y+=10.5;
@@ -2052,20 +2057,11 @@ function montarPDF(em){
     y+=hh+3;
   }
 
-  OS.itens.forEach((it,i)=>{
-    const X=it.final||it, d=X.campos;
-    // página 1: cliente, logística e ficha técnica
-    pagina({item:i,titulo:"Ficha técnica",pagina:1});
-    secao("Cliente"); grade(PEDIDO[1].campos,P);
-    secao("Logística da obra"); grade(PEDIDO[2].campos,P);
-    secao("Identificação do item");
-    grade([{k:"a",l:"Ambiente",t:"text",w:1},{k:"b",l:"Tipologia",t:"text",w:1}],{a:d.ambiente,b:tipoTxt(d)});
-    for(const s of ITEM.filter(s=>s.pg===1)){ if(s.campos.every(f=>f.so&&!f.so(d))) continue; secao(s.titulo); grade(s.campos,d); }
-    // página 2: ficha técnica (cont.) e desenho
-    pagina({item:i,titulo:"Vão, remoção e desenho",pagina:2});
-    for(const s of ITEM.filter(s=>s.pg===2)){ secao(s.titulo); grade(s.campos,d); }
+  // ordem do PDF: 1) cliente e obra (uma vez, com a lista de itens); por item: 2) identificação, medidas e desenho,
+  // 3) produto, instalação, vão, remoção e observações, 4) fotos; no fim, rastreabilidade (uma vez)
+  function desenho(it,X,d){
     secao("Desenho");
-    const boxH=Math.max(60,BOT-y);
+    const boxH=Math.max(90,BOT-y);
     if(y+boxH>BOT){ doc.addPage(); cabecalho(); }
     doc.rect(M,y,W,boxH);
     doc.setFont("helvetica","bold"); doc.text("Ambiente:",M+3,y+6); const rx=M+3+Math.max(doc.getTextWidth("Ambiente:"),doc.getTextWidth("Tipologia:"))+2; doc.setFont("helvetica","normal"); doc.text(txt(d.ambiente),rx,y+6);
@@ -2091,22 +2087,51 @@ function montarPDF(em){
     doc.setFont("helvetica","bold"); doc.text(txt(`LADO ${String(d.vista||"").toUpperCase()}`),M+(cq?W/4:W/2),y+boxH-3,{align:"center"}); doc.setFont("helvetica","normal");
     }
     y+=boxH;
-    // página 3: fotos
+  }
+  function observacoes(d){
+    secao("Observações do item");
+    const pad=2, colW=W/2; const ob=[["Responsabilidade do cliente:",d.obsCliente],["Responsabilidade da Atenua:",d.obsAtenua]];
+    const linhas=ob.map(([a,b])=>doc.splitTextToSize(txt(b||"-"),colW-2*pad));
+    const oh=Math.max(24,Math.max(...linhas.map(l=>l.length))*LH+12);
+    garante(oh);
+    ob.forEach(([a],j)=>{ const x=M+j*colW; doc.rect(x,y,colW,oh); doc.setFont("helvetica","bold"); doc.text(a,x+pad,y+6); doc.setFont("helvetica","normal"); doc.text(linhas[j],x+pad,y+12,{lineHeightFactor:LH/(FS*25.4/72)}); });
+    y+=oh+3;
+  }
+  const secItem=id=>ITEM.find(s=>s.id===id);
+
+  // 1) cliente e obra, uma vez só
+  pagina({titulo:"Cliente e obra"});
+  secao("Cliente"); grade(PEDIDO[1].campos,P);
+  secao("Logística da obra"); grade(PEDIDO[2].campos,P);
+  secao(`Itens desta OS (${N})`);
+  grade(OS.itens.map((it,i)=>({k:"i"+i,l:`Item ${i+1}`,t:"text"})),
+    Object.fromEntries(OS.itens.map((it,i)=>{ const c=(it.final||it).campos; return ["i"+i,`${c.ambiente||"-"} · ${tipoTxt(c)} · ${c.largura||"?"} x ${c.altura||"?"} mm${icamentoObra()&&c.icar?` · içar: ${c.icar}`:""}`]; })));
+
+  OS.itens.forEach((it,i)=>{
+    const X=it.final||it, d=X.campos;
+    // o quê e o tamanho: identificação, medidas e desenho juntos
+    pagina({item:i,titulo:"Medidas e desenho",pagina:1});
+    secao("Identificação do item");
+    grade([{k:"a",l:"Ambiente",t:"text",w:1},{k:"b",l:"Tipologia",t:"text",w:1}],{a:d.ambiente,b:tipoTxt(d)});
+    secao(secItem("med").titulo); grade(secItem("med").campos,d);
+    desenho(it,X,d);
+    // o que a fábrica produz e o que a instalação precisa; observações logo depois
+    pagina({item:i,titulo:"Produção e instalação",pagina:2});
+    for(const id of ["pro","per","ace","ins","vao","rem"]){ const s=secItem(id); if(s.campos.every(f=>f.so&&!f.so(d))) continue; secao(s.titulo); grade(s.campos,d); }
+    observacoes(d);
+    if(OS.remedicao&&it.remed&&it.remed.campos.obsRemed){ secao("Observações do remedidor"); grade([{k:"o",l:"Observações técnicas",t:"text"}],{o:it.remed.campos.obsRemed}); }
+    // fotos no fim do item
     pagina({item:i,titulo:"Fotos",pagina:3});
     blocoQR(it);
     gradeFotos(FOTOS.map(f=>({l:f.l,foto:X.fotos[f.k]})));
     if(X.extras.length){ pagina({item:i,titulo:"Fotos (extras)",pagina:3}); gradeFotos(X.extras.map((f,j)=>({l:`Foto extra ${j+1}`,foto:f}))); }
-    // página 4: observações e rastreabilidade
-    pagina({item:i,titulo:"Observações",pagina:4});
-    secao("Observações");
-    const colW=W/2-1, pad=2; const ob=[["Observações responsabilidade cliente:",d.obsCliente],["Observações responsabilidade Atenua:",d.obsAtenua]];
-    const linhas=ob.map(([a,b])=>doc.splitTextToSize(txt(b),colW-2*pad));
-    const oh=Math.max(40,Math.max(...linhas.map(l=>l.length))*LH+14);
-    ob.forEach(([a],j)=>{ const x=M+j*(W/2); doc.rect(x,y,W/2,oh); doc.setFont("helvetica","bold"); doc.text(a,x+pad,y+6); doc.setFont("helvetica","normal"); doc.text(linhas[j],x+pad,y+12,{lineHeightFactor:LH/(FS*25.4/72)}); });
-    y+=oh+3;
-    doc.setFontSize(FS-1); doc.text("É obrigatório o preenchimento de todos os itens deste documento, a liberação do pedido no prazo depende do preenchimento total da O.S",M+W/2,y+2.5,{align:"center",maxWidth:W}); doc.setFontSize(FS); y+=10;
-    secao("Rastreabilidade");
-    const fotosTodas=[...FOTOS.map(f=>X.fotos[f.k]),...X.extras].filter(Boolean);
+  });
+
+  // rastreabilidade, uma vez só no fim da OS
+  pagina({titulo:"Rastreabilidade"});
+  doc.setFontSize(FS-1); doc.text("É obrigatório o preenchimento de todos os itens deste documento, a liberação do pedido no prazo depende do preenchimento total da O.S",M+W/2,y+2.5,{align:"center",maxWidth:W}); doc.setFontSize(FS); y+=10;
+  secao("Rastreabilidade");
+  { const fotosTodas=OS.itens.flatMap(it=>{ const X=it.final||it; return [...FOTOS.map(f=>X.fotos[f.k]),...X.extras]; }).filter(Boolean);
     const comGps=fotosTodas.filter(f=>f.gps).length;
     const ras=[
       {k:"r1",l:"OS emitida por",t:"text",w:1},{k:"r2",l:"Data e hora da emissão",t:"text",w:1},
@@ -2118,8 +2143,7 @@ function montarPDF(em){
     if(lb) ras.push({k:"r8",l:"Liberada para projeto",t:"text"});
     if(OS.pedidoVenda) ras.push({k:"r9",l:"Pedido de venda",t:"text"});
     grade(ras,{r1:em.por,r2:fmtDT(em.em),r3:gpsOu(em.gps,em.gpsErro),r4:OS.criadaEm?`${OS.criadaEm.por} em ${fmtDT(OS.criadaEm.em)}`:em.por,r5:`${comGps} de ${fotosTodas.length}`,r6:rm?`${rm.por} em ${fmtDT(rm.em)}`:"",r7:rm?gpsOu(rm.gps,rm.gpsErro):"",r8:lb?`${fmtDT(lb.em)} · ${lb.motivo}`:"",r9:OS.pedidoVenda?`${OS.pedidoVenda.arquivo} · conferência: ${OS.conferencia?(OS.conferencia.diferencas.length?OS.conferencia.diferencas.length+" diferença(s), justificadas":"confere")+((OS.conferencia.avisos||[]).length?" · prazo não conta da medição":""):"-"}`:""});
-    if(rm&&it.remed&&it.remed.campos.obsRemed){ secao("Observações do remedidor"); grade([{k:"o",l:"Observações técnicas",t:"text"}],{o:it.remed.campos.obsRemed}); }
-  });
+  }
   const tot=doc.getNumberOfPages();
   for(let p=1;p<=tot;p++){
     doc.setPage(p); doc.setFont("helvetica","bold"); doc.setFontSize(FS); const pw=doc.getTextWidth(`Página ${p} de ${tot}`); doc.setFont("helvetica","normal"); doc.setTextColor(90);
@@ -2157,12 +2181,12 @@ function preencherExemplo(){
   if(!OS||OS.status!=="rascunho") OS=novaOS();
   OS.exemplo=true; OS.aceite={nome:"",assinatura:null};
   aplicarPedidoVenda(pedidoExemplo(),"Pedido de exemplo.pdf");
-  Object.assign(OS.pedido,{referencia:"Em frente à praça",estac:"Não",zonaAzul:"Sim",vaga:"Não",local:["Prédio"],situacao:["Ocupado"],acesso:["Elevador","Escada"]});
+  Object.assign(OS.pedido,{referencia:"Em frente à praça",estac:"Não",zonaAzul:"Sim",vaga:"Não",local:["Prédio"],situacao:["Ocupado"],acesso:["Içamento","Elevador","Escada"]});
   const resto={fecho:"Concha com trava e mola",concha:"Concha com trava e mola",vista:"Externo",dataMed:hoje,respMed:S.user.nome,afastar:"65",pintExt:"Não",posicao:"Interno",portaGiro:"Não",materialVao:"Alvenaria",contramarco:"Sem contramarco",
     acess:"Não",embalagem:"Simples",marco:"Marco desmontado",forn:["Nenhum"],remocao:"Não",rodape:"Não",empecilho:"Não tem empecilho",obsCliente:"Nenhuma",obsAtenua:"Nenhuma"};
   const [it1,it2]=OS.itens;
-  Object.assign(it1.campos,resto,{ambiente:"Quarto do bebê",volt:"220v",ponto:"Direito",obsAtenua:"Combinado com a cliente que pode ser necessário colocar mão francesa, se o projeto indicar. Já está alinhado."});
-  Object.assign(it2.campos,resto,{ambiente:"Sala"});
+  Object.assign(it1.campos,resto,{ambiente:"Quarto do bebê",icar:"Não",volt:"220v",ponto:"Direito",obsAtenua:"Combinado com a cliente que pode ser necessário colocar mão francesa, se o projeto indicar. Já está alinhado."});
+  Object.assign(it2.campos,resto,{ambiente:"Sala",icar:"Sim"});
   if(ehRosa(OS)) for(const it of OS.itens) for(const k of SO_REMED) delete it.campos[k]; // OS rosa: o remedidor preenche
   for(const it of OS.itens){ it.fotos={frente:fotoExemplo("Vão inteiro, de frente"),largura:fotoExemplo("Trena na largura","h"),altura:fotoExemplo("Trena na altura","v"),piso:fotoExemplo("Piso / soleira do vão","p")}; }
   it1.croqui={tipo:"desenho",exemploStrokes:true,formas:[...CQ_FORMAS_PADRAO.map(f=>({...f})),{t:"exist",x:210,y:445,w:180,h:20},{t:"nova",x:190,y:500,w:220,h:28},{t:"exist",x:705,y:240,w:20,h:120},{t:"nova",x:760,y:225,w:28,h:150}],strokes:[{tool:"text",x:640,y:570,t:"motor lado direito"}]};
