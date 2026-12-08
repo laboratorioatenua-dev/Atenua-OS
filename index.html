@@ -1630,7 +1630,8 @@ function telaOS(main){
     main.append(h("section",{class:"card"},h("h2",{},"Validar divergência"),h("div",{class:"small muted"},"Ao liberar, os dados do remedidor substituem os do vendedor na OS que vai para projeto."),
       h("button",{type:"button",class:"primary",onclick:()=>{conf.hidden=false;}},"Validar e liberar para projeto"),conf));
   }
-  if(p!=="remedidor"){
+  // remedidor: só depois de liberada (antes disso o PDF teria as medidas do vendedor, e a medição é às cegas)
+  if(p!=="remedidor"||o.status==="liberada"){
     const b=h("button",{type:"button",class:"wide"+(o.status==="liberada"?" primary":"")},o.status==="liberada"?"Baixar OS para projeto (PDF)":"Baixar OS do vendedor (PDF)");
     b.addEventListener("click",()=>baixarPDF(b));
     main.append(h("section",{class:"card"},h("h2",{},"PDF da OS"),b));
@@ -2157,7 +2158,7 @@ function montarPDF(em){
     if(rm) ras.push({k:"r6",l:"Remedido por",t:"text",w:1},{k:"r7",l:"Local da remedição",t:"text",w:1});
     if(lb) ras.push({k:"r8",l:"Liberada para projeto",t:"text"});
     if(OS.pedidoVenda) ras.push({k:"r9",l:"Pedido de venda",t:"text"});
-    grade(ras,{r1:em.por,r2:fmtDT(em.em),r3:gpsOu(em.gps,em.gpsErro),r4:OS.criadaEm?`${OS.criadaEm.por} em ${fmtDT(OS.criadaEm.em)}`:em.por,r5:`${comGps} de ${fotosTodas.length}`,r6:rm?`${rm.por} em ${fmtDT(rm.em)}`:"",r7:rm?gpsOu(rm.gps,rm.gpsErro):"",r8:lb?`${fmtDT(lb.em)} · ${lb.motivo}`:"",r9:OS.pedidoVenda?`${OS.pedidoVenda.arquivo} · conferência: ${OS.conferencia?(OS.conferencia.diferencas.length?OS.conferencia.diferencas.length+" diferença(s), justificadas":"confere")+((OS.conferencia.avisos||[]).length?" · prazo não conta da medição":""):"-"}`:""});
+    grade(ras,{r1:em.por,r2:fmtDT(em.em),r3:gpsOu(em.gps,em.gpsErro),r4:OS.criadaEm?`${OS.criadaEm.por} em ${fmtDT(OS.criadaEm.em)}`:em.por,r5:`${comGps} de ${fotosTodas.length}`,r6:rm?`${rm.por} em ${fmtDT(rm.em)}`:"",r7:rm?gpsOu(rm.gps,rm.gpsErro):"",r8:lb?fmtDT(lb.em):"",r9:OS.pedidoVenda?`${OS.pedidoVenda.arquivo} · conferência: ${OS.conferencia?(OS.conferencia.diferencas.length?OS.conferencia.diferencas.length+" diferença(s), justificadas":"confere")+((OS.conferencia.avisos||[]).length?" · prazo não conta da medição":""):"-"}`:""});
   }
   const tot=doc.getNumberOfPages();
   for(let p=1;p<=tot;p++){
