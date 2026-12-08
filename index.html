@@ -983,7 +983,7 @@ function validar(schema,d){
   return errs;
 }
 // OS rosa (divisão assinada pela diretoria em 27/11/2026): estes campos ficam só com o remedidor
-const SO_REMED=["ponto","posicao","materialVao","contramarco","refilar","tipoContramarco"];
+const SO_REMED=["marco","forn","ponto","posicao","materialVao","contramarco","refilar","tipoContramarco"];
 const ehRosa=o=>!!(o&&o.pedido&&o.pedido.tipoOS==="Remedição (O.S Rosa)");
 // Marco "Conforme remedição" (08/12/2026): só o vendedor, só na OS rosa. O remedidor escolhe montado ou desmontado.
 const MARCO_REMED="Conforme remedição";
@@ -1363,7 +1363,7 @@ function telaItem(main){
   main.append(h("h1",{},`Item ${idx+1} de ${OS.itens.length}`));
   if(it.origem) main.append(h("div",{class:"note"},`Peça ${it.origem.unidade} de ${it.origem.de} do item ${it.origem.itemPedido} do pedido. Campos marcados "do pedido" vieram do pedido de venda.`));
   if(idx>0&&!it.origem) main.append(h("div",{class:"row"},h("button",{type:"button",class:"ghost small",onclick:()=>{ const prev=OS.itens[idx-1].campos; for(const k of ["linha","vidro","corTipo","corNome","corRal","corAnod","corBrilho","cor","posFolhas","fecho","fechoOutro","concha","pintExt","ralExt","fixacao","posicao","materialVao","contramarco","refilar","tipoContramarco","embalagem","marco"]) if(prev[k]!=null) it.campos[k]=Array.isArray(prev[k])?prev[k].slice():prev[k]; mexeu(); render(); toast("Linha, vidro, cor, instalação e vão copiados do item anterior. Confira."); }},"Copiar produto e vão do item anterior")));
-  if(ehRosa(OS)) main.append(h("div",{class:"note"},"OS rosa: as medidas são aproximadas e o remedidor confere na obra. Posição no vão, ponto elétrico e características do vão ficam com o remedidor."));
+  if(ehRosa(OS)) main.append(h("div",{class:"note"},"OS rosa: as medidas são aproximadas e o remedidor confere na obra. Posição no vão, ponto elétrico, características do vão, marco e acabamentos ou complementos ficam com o remedidor."));
   const cq=secCroqui(it);
   renderSchema(itemSchema(),it.campos,main,{trav:it.travados||null,onChange:f=>{ if(["tipologia","largura","altura"].includes(f.k)) cq.atualizarBase(); if(f.k==="fixacao"&&it.campos.fixacao==="Sobreposta"&&it.campos.acrescimo!=="Sim"){ it.campos.acrescimo="Sim"; const sy=scrollY; render(); scrollTo(0,sy); toast("Sobreposta: marquei que tem acréscimo. Informe quanto em Medidas."); } }});
   main.insertBefore(cq,$("#sec-med",main));
@@ -1512,7 +1512,7 @@ const STATUS={rascunho:["Rascunho","neutral"],aguardando:["Aguardando remediçã
 function chipStatus(s){ const [l,c]=STATUS[s]||[s,"neutral"]; return h("span",{class:"chip dot "+c},l); }
 const PERFIL_NOME={vendedor:"Vendedor",remedidor:"Remedidor",auditoria:"Auditoria"};
 const F=k=>ITEM.flatMap(s=>s.campos).find(f=>f.k===k);
-const CMP_CAMPOS=["acrescimo","folgaL","folgaA","calco","afastar","tipologia","vista","linha","vidro","cor","posFolhas","concha","pintExt","ralExt","fixacao","portaGiro","sentido","persiana","acion","volt","marco","forn","remocao","remTipo","remParcial","remResp","afastPeca","requadro","rodape","rodapeResp","empecilho","empecilhoQual"];
+const CMP_CAMPOS=["acrescimo","folgaL","folgaA","calco","afastar","tipologia","vista","linha","vidro","cor","posFolhas","concha","pintExt","ralExt","fixacao","portaGiro","sentido","persiana","acion","volt","remocao","remTipo","remParcial","remResp","afastPeca","requadro","rodape","rodapeResp","empecilho","empecilhoQual"];
 const REMED=[
  {id:"rconf",titulo:"Confirme o produto",campos:["tipologia","tipoOutra","vista","linha","vidro","corTipo","corNome","corRal","corAnod","corBrilho","cor","posFolhas","fecho","fechoOutro","concha","pintExt","ralExt","fixacao","portaGiro","tipoGiro","sentido","persiana","acion","volt"].map(F)},
  {id:"rmed",titulo:"Medidas (sem ver as do vendedor)",campos:["largura","altura","acrescimo","folgaL","folgaA","calco","afastar"].map(F)},
@@ -1773,7 +1773,7 @@ function exemploRemedicao(){
   o.itens.forEach((it,i)=>{ const r=iniciarRemed(it); const v=it.campos;
     Object.assign(r.campos,{largura:String(+v.largura+(i===0?10:80)),altura:String(+v.altura-(i===0?5:0))});
     Object.assign(r.campos,{acrescimo:v.acrescimo||"Sim",folgaL:v.folgaL||"90",folgaA:v.folgaA||"90"});
-    for(const [k,x] of [["posicao","Interno"],["ponto","Direito"],["materialVao","Alvenaria"],["contramarco","Sem contramarco"]]) if(!r.campos[k]) r.campos[k]=x;
+    for(const [k,x] of [["marco","Marco desmontado"],["forn",["Nenhum"]],["posicao","Interno"],["ponto","Direito"],["materialVao","Alvenaria"],["contramarco","Sem contramarco"]]) if(!r.campos[k]) r.campos[k]=x;
     if(i===1){ r.campos.vidro="10 mm laminado incolor"; r.travados=(r.travados||[]).filter(k=>k!=="vidro"); }
     r.conferidos=[...(r.travados||[])];
     r.fotos={frente:fotoExemplo("Vão inteiro, de frente"),largura:fotoExemplo("Trena na largura","h"),altura:fotoExemplo("Trena na altura","v"),piso:fotoExemplo("Piso / soleira do vão","p")};
