@@ -985,9 +985,12 @@ function validar(schema,d){
 // OS rosa (divisão assinada pela diretoria em 27/11/2026): estes campos ficam só com o remedidor
 const SO_REMED=["dataMed","respMed","ponto","posicao","materialVao","contramarco","refilar","tipoContramarco"];
 const ehRosa=o=>!!(o&&o.pedido&&o.pedido.tipoOS==="Remedição (O.S Rosa)");
-function itemSchema(o=OS){ return ehRosa(o)?ITEM.map(s=>({...s,campos:s.campos.filter(f=>!SO_REMED.includes(f.k))})).filter(s=>s.campos.length):ITEM; }
+// Marco "Conforme remedição" (08/12/2026): só o vendedor, só na OS rosa. O remedidor escolhe montado ou desmontado.
+const MARCO_REMED="Conforme remedição";
+function itemSchema(o=OS){ return ehRosa(o)?ITEM.map(s=>({...s,campos:s.campos.filter(f=>!SO_REMED.includes(f.k)).map(f=>f.k==="marco"?{...f,op:[...f.op,MARCO_REMED]}:f)})).filter(s=>s.campos.length):ITEM; }
 function validarItem(it){
   const e=validar(itemSchema(),it.campos);
+  if(it.campos.marco===MARCO_REMED&&!ehRosa(OS)) e.push({sec:"Acessórios e embalagem",k:"marco",l:"Marco",m:"Sem remedição: escolha marco montado ou desmontado"});
   if(it.campos.fixacao==="Sobreposta" && it.campos.acrescimo==="Não") e.unshift({sec:"Medidas",k:"acrescimo",l:"Acréscimo",m:"Peça sobreposta tem acréscimo obrigatório"});
   for(const f of FOTOS) if(f.obr&&!it.fotos[f.k]) e.push({sec:"Fotos",k:"foto-"+f.k,l:"Foto: "+f.l,m:"Tire esta foto"});
   return e;
@@ -1588,7 +1591,7 @@ const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase(
 function comparar(it){
   const v=it.campos, r=(it.remed||{}).campos||{}, rows=[];
   for(const k of ["largura","altura"]){ const dv=Math.abs((+r[k]||0)-(+v[k]||0)); const sg=(+r[k]||0)-(+v[k]||0); rows.push({k,l:F(k).l,v:`${v[k]} mm`,r:`${r[k]} mm`,ok:dv<=TOL_MM,dif:sg,nota:dv?`diferença de ${(dv/10).toLocaleString("pt-BR",{maximumFractionDigits:1})} cm`:"igual"}); }
-  for(const k of CMP_CAMPOS){ const a=valorTxt(v,k), b=valorTxt(r,k); if(!a&&!b) continue; rows.push({k,l:F(k).l,v:a||"-",r:b||"-",ok:norm(a)===norm(b)}); }
+  for(const k of CMP_CAMPOS){ const a=valorTxt(v,k), b=valorTxt(r,k); if(!a&&!b) continue; rows.push({k,l:F(k).l,v:a||"-",r:b||"-",ok:norm(a)===norm(b)||a===MARCO_REMED}); }
   return rows;
 }
 function tabelaComparacao(o){
@@ -1644,9 +1647,9 @@ function comentariosUI(o){
 function iniciarRemed(it){
   if(it.remed){ const r=it.remed; r.travados=r.travados||[]; if(it.campos.pedPersiana&&!r.campos.pedPersiana) r.campos.pedPersiana=it.campos.pedPersiana;
     // remedições começadas antes da divisão de 27/11: traz da OS os campos que passaram a ser conferidos
-    for(const sec of REMED) for(const f of sec.campos) if(r.campos[f.k]==null&&!ASCEGAS.includes(f.k)&&it.campos[f.k]!=null&&it.campos[f.k]!==""){ r.campos[f.k]=clone(it.campos[f.k]); if(f.k!=="cor"&&f.k!=="concha"&&!(Array.isArray(r.campos[f.k])&&!r.campos[f.k].length)) r.travados.push(f.k); }
+    for(const sec of REMED) for(const f of sec.campos) if(r.campos[f.k]==null&&!ASCEGAS.includes(f.k)&&it.campos[f.k]!=null&&it.campos[f.k]!==""&&it.campos[f.k]!==MARCO_REMED){ r.campos[f.k]=clone(it.campos[f.k]); if(f.k!=="cor"&&f.k!=="concha"&&!(Array.isArray(r.campos[f.k])&&!r.campos[f.k].length)) r.travados.push(f.k); }
     return r; }
-  const c={}; for(const sec of REMED) for(const f of sec.campos) if(!ASCEGAS.includes(f.k)&&it.campos[f.k]!=null) c[f.k]=clone(it.campos[f.k]);
+  const c={}; for(const sec of REMED) for(const f of sec.campos) if(!ASCEGAS.includes(f.k)&&it.campos[f.k]!=null&&it.campos[f.k]!==MARCO_REMED) c[f.k]=clone(it.campos[f.k]);
   c.respMed=S.user.nome; if(it.campos.pedPersiana) c.pedPersiana=it.campos.pedPersiana;
   const trav=Object.keys(c).filter(k=>k!=="respMed"&&k!=="cor"&&k!=="concha"&&c[k]!==""&&!(Array.isArray(c[k])&&!c[k].length));
   it.remed={campos:c,travados:trav,conferidos:[],fotos:{},extras:[],croqui:it.croqui&&it.croqui.tipo==="desenho"?{...it.croqui,strokes:(it.croqui.strokes||[]).slice(),formas:(it.croqui.formas||[]).map(f=>({...f}))}:null};
@@ -2007,7 +2010,7 @@ function montarPDF(em){
   const palavras=s=>txt(s).split(/\s+/).filter(Boolean).map(t=>({t}));
   function tokens(f,d){
     const mostra=!f.se||f.se(d), v=d[f.k], t=[{t:txt(f.l)+":",b:1}];
-    if(f.t==="radio"||f.t==="yn"||f.t==="check"){ for(const o of (f.t==="yn"?YN:f.op)) t.push({t:txt(o),cb:mostra&&(Array.isArray(v)?v.includes(o):v===o)}); }
+    if(f.t==="radio"||f.t==="yn"||f.t==="check"){ for(const o of (f.t==="yn"?YN:(f.t==="radio"&&v&&!f.op.includes(v)?[...f.op,v]:f.op))) t.push({t:txt(o),cb:mostra&&(Array.isArray(v)?v.includes(o):v===o)}); }
     else { let s=mostra&&v?v:(f.opt&&mostra?"não informado":"-"); if(f.t==="date"&&v&&mostra) s=fmtD(v); if(f.u&&v&&mostra) s+=" "+f.u; t.push(...palavras(s)); }
     return t;
   }
