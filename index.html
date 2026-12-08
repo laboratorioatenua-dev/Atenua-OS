@@ -1983,12 +1983,21 @@ function montarPDF(em){
   function pagina(c){ ctx=c; if(!primeira) doc.addPage(); primeira=false; cabecalho(); }
   function garante(hh){ if(y+hh>BOT){ doc.addPage(); cabecalho(); } }
   function caixa(x,base,marcado){ doc.setLineWidth(.2); doc.rect(x,base-3,3.1,3.1); if(marcado){ doc.setLineWidth(.5); doc.line(x+.6,base-2.4,x+2.5,base-.5); doc.line(x+2.5,base-2.4,x+.6,base-.5); doc.setLineWidth(.25);} }
+  // pergunta (rótulo) e resposta: a pergunta fica numa coluna azul à esquerda; se ela for longa demais
+  // para a célula, fica numa faixa azul em cima e a resposta vai para a linha de baixo
+  const COR_PERG=[204,224,245], COR_RESP=[236,236,236];
+  function rotulo(tokens,w){
+    if(!tokens.length||!tokens[0].b) return {lw:0,lado:false,sem:true};
+    doc.setFont("helvetica","bold"); const lw=doc.getTextWidth(tokens[0].t); doc.setFont("helvetica","normal");
+    return {lw,lado:lw+3.2<=w-35};
+  }
   function flow(tokens,x,y0,w,draw){
-    const lh=LH; let cx=x, cy=y0;
-    for(const k of tokens){
+    const lh=LH, r=rotulo(tokens,w); let cx=x, cy=y0, x0=x;
+    for(const [n,k] of tokens.entries()){
       doc.setFont("helvetica",k.b?"bold":"normal");
       const tw=doc.getTextWidth(k.t)+(k.cb!==undefined?CB:0);
-      if(cx>x && cx+tw>x+w){ cx=x; cy+=lh; }
+      if(n===1&&!r.sem){ if(r.lado){ x0=x+r.lw+3.2; cx=x0; } else { cx=x0; cy+=lh; } }
+      else if(cx>x0 && cx+tw>x+w){ cx=x0; cy+=lh; }
       if(draw){ if(k.cb!==undefined){ caixa(cx,cy,k.cb); doc.text(k.t,cx+CB,cy); } else doc.text(k.t,cx,cy); }
       cx+=tw+(k.cb!==undefined?2.8:1.3);
     }
@@ -2012,7 +2021,10 @@ function montarPDF(em){
       const hs=row.map((f,j)=>flow(tokens(f,d),0,0,ws[j]-2*pad,false));
       const rh=Math.max(...hs)+2*pad-.4;
       garante(rh);
-      let x=M; row.forEach((f,j)=>{ doc.rect(x,y,ws[j],rh); flow(tokens(f,d),x+pad,y+pad+2.9,ws[j]-2*pad,true); x+=ws[j]; });
+      let x=M; row.forEach((f,j)=>{ const tk=tokens(f,d), r=rotulo(tk,ws[j]-2*pad);
+        doc.setFillColor(...COR_RESP); doc.rect(x,y,ws[j],rh,"F");
+        if(!r.sem){ doc.setFillColor(...COR_PERG); doc.setDrawColor(170); if(r.lado){ doc.rect(x,y,pad+r.lw+1.6,rh,"F"); doc.line(x+pad+r.lw+1.6,y,x+pad+r.lw+1.6,y+rh); } else { doc.rect(x,y,ws[j],pad+LH+.2,"F"); doc.line(x,y+pad+LH+.2,x+ws[j],y+pad+LH+.2); } doc.setDrawColor(40); }
+        doc.rect(x,y,ws[j],rh); flow(tk,x+pad,y+pad+2.9,ws[j]-2*pad,true); x+=ws[j]; });
       y+=rh;
     }
     y+=2;
@@ -2089,12 +2101,11 @@ function montarPDF(em){
     y+=boxH;
   }
   function observacoes(d){
-    secao("Observações do item");
     const pad=2, colW=W/2; const ob=[["Responsabilidade do cliente:",d.obsCliente],["Responsabilidade da Atenua:",d.obsAtenua]];
     const linhas=ob.map(([a,b])=>doc.splitTextToSize(txt(b||"-"),colW-2*pad));
-    const oh=Math.max(24,Math.max(...linhas.map(l=>l.length))*LH+12);
-    garante(oh);
-    ob.forEach(([a],j)=>{ const x=M+j*colW; doc.rect(x,y,colW,oh); doc.setFont("helvetica","bold"); doc.text(a,x+pad,y+6); doc.setFont("helvetica","normal"); doc.text(linhas[j],x+pad,y+12,{lineHeightFactor:LH/(FS*25.4/72)}); });
+    const oh=Math.max(20,Math.max(...linhas.map(l=>l.length))*LH+10);
+    garante(oh+6.5); secao("Observações do item");
+    ob.forEach(([a],j)=>{ const x=M+j*colW; doc.setFillColor(...COR_RESP); doc.rect(x,y,colW,oh,"F"); doc.setFillColor(...COR_PERG); doc.rect(x,y,colW,8.5,"F"); doc.rect(x,y,colW,oh); doc.setFont("helvetica","bold"); doc.text(a,x+pad,y+6); doc.setFont("helvetica","normal"); doc.text(linhas[j],x+pad,y+12.5,{lineHeightFactor:LH/(FS*25.4/72)}); });
     y+=oh+3;
   }
   const secItem=id=>ITEM.find(s=>s.id===id);
