@@ -1834,12 +1834,14 @@ function aplicarPedidoVenda(p,arquivo){
 function telaAnexar(main){
   main.append(h("h1",{},"Nova OS"));
   const st=h("div",{class:"small muted",role:"status"},"O app lê o PDF do pedido e já monta a OS: cliente, endereço de entrega, prazo e cada peça com linha, vidro, cor, medidas e instalação. Você completa só o que o pedido não traz.");
-  const inp=h("input",{type:"file",accept:"application/pdf,.pdf",id:"i-pedido",style:"position:absolute;opacity:0;width:1px;height:1px"});
+  // sem filtro de tipo: no Windows, o filtro "Arquivos personalizados" deixava o botão Abrir cinza para PDFs do OneDrive
+  const inp=h("input",{type:"file",id:"i-pedido",style:"position:absolute;opacity:0;width:1px;height:1px"});
   const lab=h("label",{class:"btn primary",for:"i-pedido",style:"position:relative;text-align:center"},"Anexar PDF do pedido de venda",inp);
   const err=h("div",{class:"err"});
   inp.addEventListener("change",async()=>{
     const f=inp.files&&inp.files[0]; if(!f) return; err.textContent=""; st.textContent="Lendo o pedido…";
     try{
+      const cab=new Uint8Array(await f.slice(0,1024).arrayBuffer()); if(!String.fromCharCode(...cab).includes("%PDF")) throw new Error(`"${f.name}" não é um PDF. Escolha o PDF do pedido de venda.`);
       if(!window.pdfjsLib) throw new Error("O leitor de PDF não carregou. Verifique a internet e abra o app de novo.");
       const pags=await ConferenciaPedido.lerTextoPDF(window.pdfjsLib,new Uint8Array(await f.arrayBuffer()));
       const p=ConferenciaPedido.parsePedido(pags);
